@@ -29,7 +29,7 @@ object ApiKeyStorage {
 // ==================== Retrofit Service ====================
 
 interface StatPalApi {
-    @GET("soccer/matches/live")
+    @GET("v2/soccer/matches/live")
     suspend fun getLiveMatches(
         @Query("access_key") key: String
     ): LiveMatchesResponse
@@ -39,10 +39,15 @@ interface StatPalApi {
         @Query("league_id") leagueId: String,
         @Query("access_key") key: String
     ): PrematchOddsResponse
+
+    @GET("user-request-count")
+    suspend fun getRequestCount(
+        @Query("access_key") key: String
+    ): RequestCountResponse
 }
 
 object StatPalService {
-    private const val BASE_URL = "https://statpal.io/api/v2/"
+    private const val BASE_URL = "https://statpal.io/api/"
 
     fun create(): StatPalApi {
         return Retrofit.Builder()
@@ -52,6 +57,14 @@ object StatPalService {
             .create(StatPalApi::class.java)
     }
 }
+
+// ==================== Request Count Model ====================
+
+data class RequestCountResponse(
+    @SerializedName("access_key") val accessKey: String? = null,
+    @SerializedName("current_date") val currentDate: String? = null,
+    @SerializedName("request_count") val requestCount: Int? = null
+)
 
 // ==================== Live Matches Models ====================
 
