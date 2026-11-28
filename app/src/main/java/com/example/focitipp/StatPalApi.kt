@@ -5,8 +5,8 @@ import com.google.gson.GsonBuilder
 import com.google.gson.JsonDeserializationContext
 import com.google.gson.JsonDeserializer
 import com.google.gson.JsonElement
+import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
-import com.google.gson.reflect.TypeToken
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.GET
@@ -33,106 +33,221 @@ object ApiKeyStorage {
     }
 }
 
-// ==================== Flexible Deserializers ====================
+// ==================== Rock-Solid Deserializers ====================
 
-private fun <T> parseObjectOrArrayList(
-    json: JsonElement?,
-    context: JsonDeserializationContext?,
-    itemType: Type
+private inline fun <reified T> deserializeElementList(
+    element: JsonElement?,
+    context: JsonDeserializationContext
 ): List<T> {
-    if (json == null || json.isJsonNull || context == null) {
-        return emptyList()
-    }
+    if (element == null || element.isJsonNull) return emptyList()
     return when {
-        json.isJsonArray -> {
-            json.asJsonArray.mapNotNull { element ->
-                if (element == null || element.isJsonNull) null
-                else context.deserialize<T>(element, itemType)
+        element.isJsonArray -> {
+            element.asJsonArray.mapNotNull { item ->
+                if (item == null || item.isJsonNull) null
+                else context.deserialize<T>(item, T::class.java)
             }
         }
-        json.isJsonObject -> {
-            val single: T? = context.deserialize(json, itemType)
+        element.isJsonObject -> {
+            val single: T? = context.deserialize(element, T::class.java)
             if (single != null) listOf(single) else emptyList()
         }
         else -> emptyList()
     }
 }
 
-private class LeagueGroupListDeserializer : JsonDeserializer<List<LeagueGroup>> {
+private fun JsonObject.str(key: String, default: String = ""): String {
+    val el = get(key) ?: return default
+    if (el.isJsonNull || el.isJsonObject || el.isJsonArray) return default
+    return try {
+        el.asString ?: default
+    } catch (_: Exception) {
+        default
+    }
+}
+
+private class LiveMatchesDataDeserializer : JsonDeserializer<LiveMatchesData> {
     override fun deserialize(
         json: JsonElement?,
         typeOfT: Type?,
         context: JsonDeserializationContext?
-    ): List<LeagueGroup> = parseObjectOrArrayList(json, context, LeagueGroup::class.java)
+    ): LiveMatchesData {
+        if (json == null || !json.isJsonObject || context == null) {
+            return LiveMatchesData(league = emptyList())
+        }
+        val leagues = deserializeElementList<LeagueGroup>(json.asJsonObject.get("league"), context)
+        return LiveMatchesData(league = leagues)
+    }
 }
 
-private class SoccerMatchListDeserializer : JsonDeserializer<List<SoccerMatch>> {
+private class LeagueGroupDeserializer : JsonDeserializer<LeagueGroup> {
     override fun deserialize(
         json: JsonElement?,
         typeOfT: Type?,
         context: JsonDeserializationContext?
-    ): List<SoccerMatch> = parseObjectOrArrayList(json, context, SoccerMatch::class.java)
+    ): LeagueGroup {
+        if (json == null || !json.isJsonObject || context == null) {
+            return LeagueGroup()
+        }
+        val obj = json.asJsonObject
+        return LeagueGroup(
+            id = obj.str("id"),
+            country = obj.str("country"),
+            name = obj.str("name"),
+            match = deserializeElementList<SoccerMatch>(obj.get("match"), context)
+        )
+    }
 }
 
-private class OddsMatchListDeserializer : JsonDeserializer<List<OddsMatch>> {
+private class SoccerMatchDeserializer : JsonDeserializer<SoccerMatch> {
     override fun deserialize(
         json: JsonElement?,
         typeOfT: Type?,
         context: JsonDeserializationContext?
-    ): List<OddsMatch> = parseObjectOrArrayList(json, context, OddsMatch::class.java)
+    ): SoccerMatch {
+        if (json == null || !json.isJsonObject || context == null) {
+            return SoccerMatch()
+        }
+        val obj = json.asJsonObject
+        val homeTeam = obj.get("home")?.takeIf { it.isJsonObject }
+            ?.let { context.deserialize<TeamSide>(it, TeamSide::class.java) } ?: TeamSide()
+        val awayTeam = obj.get("away")?.takeIf { it.isJsonObject }
+            ?.let { context.deserialize<TeamSide>(it, TeamSide::class.java) } ?: TeamSide()
+        val eventsWrapper = obj.get("events")?.takeIf { it.isJsonObject }?.asJsonObject
+            ?.let { evObj ->
+                MatchEventsWrapper(
+                    event = deserializeElementList<MatchEventItem>(evObj.get("event"), context)
+                )
+            }
+
+        return SoccerMatch(
+            mainId = obj.str("main_id"),
+            status = obj.str("status"),
+            date = obj.str("date"),
+            time = obj.str("time"),
+            home = homeTeam,
+            away = awayTeam,
+            events = eventsWrapper
+        )
+    }
 }
 
-private class OddsMarketListDeserializer : JsonDeserializer<List<OddsMarket>> {
+private class TeamSideDeserializer : JsonDeserializer<TeamSide> {
     override fun deserialize(
         json: JsonElement?,
         typeOfT: Type?,
         context: JsonDeserializationContext?
-    ): List<OddsMarket> = parseObjectOrArrayList(json, context, OddsMarket::class.java)
+    ): TeamSide {
+        if (json == null || !json.isJsonObject) return TeamSide()
+        val obj = json.asJsonObject
+        return TeamSide(
+            id = obj.str("id"),
+            name = obj.str("name"),
+            goals = obj.str("goals", "0")
+        )
+    }
 }
 
-private class BookmakerListDeserializer : JsonDeserializer<List<Bookmaker>> {
+private class OddsLeagueDeserializer : JsonDeserializer<OddsLeague> {
     override fun deserialize(
         json: JsonElement?,
         typeOfT: Type?,
         context: JsonDeserializationContext?
-    ): List<Bookmaker> = parseObjectOrArrayList(json, context, Bookmaker::class.java)
+    ): OddsLeague {
+        if (json == null || !json.isJsonObject || context == null) {
+            return OddsLeague(match = emptyList())
+        }
+        val matches = deserializeElementList<OddsMatch>(json.asJsonObject.get("match"), context)
+        return OddsLeague(match = matches)
+    }
 }
 
-private class OddItemListDeserializer : JsonDeserializer<List<OddItem>> {
+private class OddsMatchDeserializer : JsonDeserializer<OddsMatch> {
     override fun deserialize(
         json: JsonElement?,
         typeOfT: Type?,
         context: JsonDeserializationContext?
-    ): List<OddItem> = parseObjectOrArrayList(json, context, OddItem::class.java)
+    ): OddsMatch {
+        if (json == null || !json.isJsonObject || context == null) return OddsMatch()
+        val obj = json.asJsonObject
+        return OddsMatch(
+            mainId = obj.str("main_id"),
+            odds = deserializeElementList<OddsMarket>(obj.get("odds"), context)
+        )
+    }
 }
 
-private class MatchStatsDetailListDeserializer : JsonDeserializer<List<MatchStatsDetail>> {
+private class OddsMarketDeserializer : JsonDeserializer<OddsMarket> {
     override fun deserialize(
         json: JsonElement?,
         typeOfT: Type?,
         context: JsonDeserializationContext?
-    ): List<MatchStatsDetail> = parseObjectOrArrayList(json, context, MatchStatsDetail::class.java)
+    ): OddsMarket {
+        if (json == null || !json.isJsonObject || context == null) return OddsMarket()
+        val obj = json.asJsonObject
+        return OddsMarket(
+            name = obj.str("name"),
+            bookmaker = deserializeElementList<Bookmaker>(obj.get("bookmaker"), context)
+        )
+    }
 }
 
-private class EventGoalListDeserializer : JsonDeserializer<List<EventGoal>> {
+private class BookmakerDeserializer : JsonDeserializer<Bookmaker> {
     override fun deserialize(
         json: JsonElement?,
         typeOfT: Type?,
         context: JsonDeserializationContext?
-    ): List<EventGoal> = parseObjectOrArrayList(json, context, EventGoal::class.java)
+    ): Bookmaker {
+        if (json == null || !json.isJsonObject || context == null) return Bookmaker()
+        val obj = json.asJsonObject
+        return Bookmaker(
+            odd = deserializeElementList<OddItem>(obj.get("odd"), context)
+        )
+    }
 }
 
-private class YellowCardEventListDeserializer : JsonDeserializer<List<CardEventDetail>> {
+private class MatchStatsTournamentDeserializer : JsonDeserializer<MatchStatsTournament> {
     override fun deserialize(
         json: JsonElement?,
         typeOfT: Type?,
         context: JsonDeserializationContext?
-    ): List<CardEventDetail> = parseObjectOrArrayList(json, context, CardEventDetail::class.java)
+    ): MatchStatsTournament {
+        if (json == null || !json.isJsonObject || context == null) {
+            return MatchStatsTournament()
+        }
+        val obj = json.asJsonObject
+        return MatchStatsTournament(
+            id = obj.str("id"),
+            name = obj.str("name"),
+            matches = deserializeElementList<MatchStatsDetail>(obj.get("matches"), context)
+        )
+    }
 }
 
-/**
- * A /soccer/matches/daily végpont `matches_DD_MM_YYYY` kulcsát automatikusan LiveMatchesData-ra alakítja.
- */
+private class SideEventSummaryDeserializer : JsonDeserializer<SideEventSummary> {
+    override fun deserialize(
+        json: JsonElement?,
+        typeOfT: Type?,
+        context: JsonDeserializationContext?
+    ): SideEventSummary {
+        if (json == null || !json.isJsonObject || context == null) {
+            return SideEventSummary()
+        }
+        val obj = json.asJsonObject
+        val goals = deserializeElementList<EventGoal>(obj.get("goals"), context)
+        val yellowWrapper = obj.get("yellowcards")?.takeIf { it.isJsonObject }?.asJsonObject
+            ?.let { yObj ->
+                CardEventWrapper(
+                    event = deserializeElementList<CardEventDetail>(yObj.get("event"), context)
+                )
+            }
+        return SideEventSummary(
+            goals = goals,
+            yellowcards = yellowWrapper,
+            redcards = obj.get("redcards")
+        )
+    }
+}
+
 private class DailyMatchesResponseDeserializer : JsonDeserializer<DailyMatchesResponse> {
     override fun deserialize(
         json: JsonElement?,
@@ -196,46 +311,17 @@ object StatPalService {
 
     fun create(): StatPalApi {
         val gson = GsonBuilder()
-            .registerTypeAdapter(
-                DailyMatchesResponse::class.java,
-                DailyMatchesResponseDeserializer()
-            )
-            .registerTypeAdapter(
-                object : TypeToken<List<LeagueGroup>>() {}.type,
-                LeagueGroupListDeserializer()
-            )
-            .registerTypeAdapter(
-                object : TypeToken<List<SoccerMatch>>() {}.type,
-                SoccerMatchListDeserializer()
-            )
-            .registerTypeAdapter(
-                object : TypeToken<List<OddsMatch>>() {}.type,
-                OddsMatchListDeserializer()
-            )
-            .registerTypeAdapter(
-                object : TypeToken<List<OddsMarket>>() {}.type,
-                OddsMarketListDeserializer()
-            )
-            .registerTypeAdapter(
-                object : TypeToken<List<Bookmaker>>() {}.type,
-                BookmakerListDeserializer()
-            )
-            .registerTypeAdapter(
-                object : TypeToken<List<OddItem>>() {}.type,
-                OddItemListDeserializer()
-            )
-            .registerTypeAdapter(
-                object : TypeToken<List<MatchStatsDetail>>() {}.type,
-                MatchStatsDetailListDeserializer()
-            )
-            .registerTypeAdapter(
-                object : TypeToken<List<EventGoal>>() {}.type,
-                EventGoalListDeserializer()
-            )
-            .registerTypeAdapter(
-                object : TypeToken<List<CardEventDetail>>() {}.type,
-                YellowCardEventListDeserializer()
-            )
+            .registerTypeAdapter(DailyMatchesResponse::class.java, DailyMatchesResponseDeserializer())
+            .registerTypeAdapter(LiveMatchesData::class.java, LiveMatchesDataDeserializer())
+            .registerTypeAdapter(LeagueGroup::class.java, LeagueGroupDeserializer())
+            .registerTypeAdapter(SoccerMatch::class.java, SoccerMatchDeserializer())
+            .registerTypeAdapter(TeamSide::class.java, TeamSideDeserializer())
+            .registerTypeAdapter(OddsLeague::class.java, OddsLeagueDeserializer())
+            .registerTypeAdapter(OddsMatch::class.java, OddsMatchDeserializer())
+            .registerTypeAdapter(OddsMarket::class.java, OddsMarketDeserializer())
+            .registerTypeAdapter(Bookmaker::class.java, BookmakerDeserializer())
+            .registerTypeAdapter(MatchStatsTournament::class.java, MatchStatsTournamentDeserializer())
+            .registerTypeAdapter(SideEventSummary::class.java, SideEventSummaryDeserializer())
             .create()
 
         return Retrofit.Builder()
@@ -281,7 +367,23 @@ data class SoccerMatch(
     val date: String = "",
     val time: String = "",
     val home: TeamSide = TeamSide(),
-    val away: TeamSide = TeamSide()
+    val away: TeamSide = TeamSide(),
+    val events: MatchEventsWrapper? = null
+)
+
+data class MatchEventsWrapper(
+    val event: List<MatchEventItem>? = emptyList()
+)
+
+data class MatchEventItem(
+    val id: String = "",
+    val type: String = "",
+    val team: String = "",
+    val minute: String = "",
+    @SerializedName("extra_min") val extraMin: String? = null,
+    val player: String? = null,
+    @SerializedName("assist_player") val assistPlayer: String? = null,
+    val result: String? = null
 )
 
 data class TeamSide(
