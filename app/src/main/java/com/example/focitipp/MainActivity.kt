@@ -461,7 +461,6 @@ fun FlashscoreStyleMatchesScreen(
     val offsetOptions = listOf(-2, -1, 0, 1, 2, 3)
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Napváltó sáv (offset)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -491,7 +490,6 @@ fun FlashscoreStyleMatchesScreen(
             }
         }
 
-        // Szűrő sáv (MIND / ÉLŐ + Frissítés)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -727,6 +725,8 @@ fun MatchStatsDetailScreen(
         }
     }
 
+    val matchEvents = selected.match.events?.event ?: emptyList()
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -792,6 +792,35 @@ fun MatchStatsDetailScreen(
             }
         }
 
+        if (matchEvents.isNotEmpty()) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = CardDark),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Meccsesemények (gólok, lapok, gólpasszok)", color = AccentGold, fontWeight = FontWeight.Bold)
+                        matchEvents.forEach { ev ->
+                            val teamLabel = if (ev.team.equals("home", ignoreCase = true)) "Hazai" else "Vendég"
+                            val minText = ev.minute + (ev.extraMin?.takeIf { it.isNotBlank() }?.let { "+$it" } ?: "")
+                            val iconAndColor = when {
+                                ev.type.contains("goal", ignoreCase = true) -> "⚽" to AccentGreen
+                                ev.type.contains("yellow", ignoreCase = true) -> "🟨" to AccentGold
+                                ev.type.contains("red", ignoreCase = true) -> "🟥" to Color(0xFFFF5252)
+                                else -> "•" to TextMuted
+                            }
+                            val assistText = ev.assistPlayer?.takeIf { it.isNotBlank() }?.let { " (gólpassz: $it)" } ?: ""
+                            val scoreText = ev.result?.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""
+                            Text(
+                                text = "${iconAndColor.first} $minText' [$teamLabel] ${ev.player ?: ""}$assistText$scoreText",
+                                color = iconAndColor.second
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         when {
             isLoading -> item {
                 Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -802,15 +831,17 @@ fun MatchStatsDetailScreen(
                 Text(errorMsg!!, color = Color(0xFFFF5252))
             }
             detail == null -> item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = CardDark),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "Ehhez a meccshez még nem érhető el részletes statisztika a StatPal matches/stats végponton.",
-                        color = TextMuted,
-                        modifier = Modifier.padding(14.dp)
-                    )
+                if (matchEvents.isEmpty()) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = CardDark),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "Ehhez a meccshez még nem érhető el részletes statisztika vagy esemény adat.",
+                            color = TextMuted,
+                            modifier = Modifier.padding(14.dp)
+                        )
+                    }
                 }
             }
             else -> {
@@ -840,17 +871,14 @@ fun MatchStatsDetailScreen(
                 val homeYellows = detail!!.eventSummary?.home?.yellowcards?.event ?: emptyList()
                 val awayYellows = detail!!.eventSummary?.away?.yellowcards?.event ?: emptyList()
 
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = CardDark),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Gólok és lapok", color = AccentGold, fontWeight = FontWeight.Bold)
-
-                            if (homeGoals.isEmpty() && awayGoals.isEmpty() && homeYellows.isEmpty() && awayYellows.isEmpty()) {
-                                Text("Nincs rögzített gól- vagy lapesemény.", color = TextMuted)
-                            } else {
+                if (homeGoals.isNotEmpty() || awayGoals.isNotEmpty() || homeYellows.isNotEmpty() || awayYellows.isNotEmpty()) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = CardDark),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Összegzett gólok és lapok", color = AccentGold, fontWeight = FontWeight.Bold)
                                 homeGoals.forEach { g ->
                                     Text(
                                         text = "⚽ Hazai ${g.minute}'${g.extraMin?.takeIf { it.isNotBlank() }?.let { "+$it" } ?: ""} — ${g.playerName}",
