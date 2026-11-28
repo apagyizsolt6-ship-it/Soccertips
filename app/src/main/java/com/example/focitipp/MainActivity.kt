@@ -34,7 +34,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URL
-import java.text.Collator
 import java.util.Locale
 
 private val BgDark = Color(0xFF0D151C)
@@ -561,199 +560,6 @@ fun ApiKeySettingsScreen(
     }
 }
 
-private fun normalizeName(value: String): String =
-    value.trim().lowercase(Locale.ROOT)
-        .replace("ü", "u")
-        .replace("ö", "o")
-        .replace("ő", "o")
-        .replace("ó", "o")
-        .replace("ú", "u")
-        .replace("ű", "u")
-        .replace("é", "e")
-        .replace("á", "a")
-        .replace("í", "i")
-
-private val countryData = mapOf(
-    "england" to ("🏴" to "Anglia"),
-    "united kingdom" to ("🇬🇧" to "Egyesült Királyság"),
-    "uk" to ("🇬🇧" to "Egyesült Királyság"),
-    "scotland" to ("🏴󠁧󠁢󠁳󠁣󠁴󠁿" to "Skócia"),
-    "wales" to ("🏴󠁧󠁢󠁷󠁬󠁳󠁿" to "Wales"),
-    "northern ireland" to ("🇬🇧" to "Észak-Írország"),
-    "hungary" to ("🇭🇺" to "Magyarország"),
-    "germany" to ("🇩🇪" to "Németország"),
-    "spain" to ("🇪🇸" to "Spanyolország"),
-    "italy" to ("🇮🇹" to "Olaszország"),
-    "france" to ("🇫🇷" to "Franciaország"),
-    "portugal" to ("🇵🇹" to "Portugália"),
-    "netherlands" to ("🇳🇱" to "Hollandia"),
-    "holland" to ("🇳🇱" to "Hollandia"),
-    "belgium" to ("🇧🇪" to "Belgium"),
-    "turkey" to ("🇹🇷" to "Törökország"),
-    "turkiye" to ("🇹🇷" to "Törökország"),
-    "greece" to ("🇬🇷" to "Görögország"),
-    "austria" to ("🇦🇹" to "Ausztria"),
-    "switzerland" to ("🇨🇭" to "Svájc"),
-    "poland" to ("🇵🇱" to "Lengyelország"),
-    "czech republic" to ("🇨🇿" to "Csehország"),
-    "czechia" to ("🇨🇿" to "Csehország"),
-    "slovakia" to ("🇸🇰" to "Szlovákia"),
-    "romania" to ("🇷🇴" to "Románia"),
-    "croatia" to ("🇭🇷" to "Horvátország"),
-    "serbia" to ("🇷🇸" to "Szerbia"),
-    "ukraine" to ("🇺🇦" to "Ukrajna"),
-    "russia" to ("🇷🇺" to "Oroszország"),
-    "denmark" to ("🇩🇰" to "Dánia"),
-    "sweden" to ("🇸🇪" to "Svédország"),
-    "norway" to ("🇳🇴" to "Norvégia"),
-    "finland" to ("🇫🇮" to "Finnország"),
-    "ireland" to ("🇮🇪" to "Írország"),
-    "usa" to ("🇺🇸" to "Egyesült Államok"),
-    "united states" to ("🇺🇸" to "Egyesült Államok"),
-    "canada" to ("🇨🇦" to "Kanada"),
-    "brazil" to ("🇧🇷" to "Brazília"),
-    "argentina" to ("🇦🇷" to "Argentína"),
-    "mexico" to ("🇲🇽" to "Mexikó"),
-    "japan" to ("🇯🇵" to "Japán"),
-    "south korea" to ("🇰🇷" to "Dél-Korea"),
-    "korea republic" to ("🇰🇷" to "Dél-Korea"),
-    "china" to ("🇨🇳" to "Kína"),
-    "australia" to ("🇦🇺" to "Ausztrália"),
-    "saudi arabia" to ("🇸🇦" to "Szaúd-Arábia"),
-    "qatar" to ("🇶🇦" to "Katar"),
-    "united arab emirates" to ("🇦🇪" to "Egyesült Arab Emírségek"),
-    "uae" to ("🇦🇪" to "Egyesült Arab Emírségek"),
-    "morocco" to ("🇲🇦" to "Marokkó"),
-    "egypt" to ("🇪🇬" to "Egyiptom"),
-    "south africa" to ("🇿🇦" to "Dél-Afrika"),
-    "nigeria" to ("🇳🇬" to "Nigéria"),
-    "senegal" to ("🇸🇳" to "Szenegál"),
-    "international" to ("🌍" to "Nemzetközi"),
-    "africa" to ("🌍" to "Afrika"),
-    "albania" to ("🇦🇱" to "Albánia"),
-    "algeria" to ("🇩🇿" to "Algéria"),
-    "andorra" to ("🇦🇩" to "Andorra"),
-    "angola" to ("🇦🇴" to "Angola"),
-    "antigua and barbuda" to ("🇦🇬" to "Antigua és Barbuda"),
-    "antigua_and_barbuda" to ("🇦🇬" to "Antigua és Barbuda"),
-    "armenia" to ("🇦🇲" to "Örményország"),
-    "azerbaijan" to ("🇦🇿" to "Azerbajdzsán"),
-    "bahrain" to ("🇧🇭" to "Bahrein"),
-    "bangladesh" to ("🇧🇩" to "Banglades"),
-    "belarus" to ("🇧🇾" to "Fehéroroszország"),
-    "bolivia" to ("🇧🇴" to "Bolívia"),
-    "bosnia and herzegovina" to ("🇧🇦" to "Bosznia-Hercegovina"),
-    "bosnia" to ("🇧🇦" to "Bosznia-Hercegovina"),
-    "bulgaria" to ("🇧🇬" to "Bulgária"),
-    "cameroon" to ("🇨🇲" to "Kamerun"),
-    "chile" to ("🇨🇱" to "Chile"),
-    "colombia" to ("🇨🇴" to "Kolumbia"),
-    "costa rica" to ("🇨🇷" to "Costa Rica"),
-    "cyprus" to ("🇨🇾" to "Ciprus"),
-    "ecuador" to ("🇪🇨" to "Ecuador"),
-    "estonia" to ("🇪🇪" to "Észtország"),
-    "ethiopia" to ("🇪🇹" to "Etiópia"),
-    "georgia" to ("🇬🇪" to "Grúzia"),
-    "ghana" to ("🇬🇭" to "Ghána"),
-    "iceland" to ("🇮🇸" to "Izland"),
-    "india" to ("🇮🇳" to "India"),
-    "indonesia" to ("🇮🇩" to "Indonézia"),
-    "iran" to ("🇮🇷" to "Irán"),
-    "iraq" to ("🇮🇶" to "Irak"),
-    "israel" to ("🇮🇱" to "Izrael"),
-    "ivory coast" to ("🇨🇮" to "Elefántcsontpart"),
-    "cote d'ivoire" to ("🇨🇮" to "Elefántcsontpart"),
-    "jamaica" to ("🇯🇲" to "Jamaica"),
-    "jordan" to ("🇯🇴" to "Jordánia"),
-    "kazakhstan" to ("🇰🇿" to "Kazahsztán"),
-    "kenya" to ("🇰🇪" to "Kenya"),
-    "kosovo" to ("🇽🇰" to "Koszovó"),
-    "kuwait" to ("🇰🇼" to "Kuvait"),
-    "latvia" to ("🇱🇻" to "Lettország"),
-    "lebanon" to ("🇱🇧" to "Libanon"),
-    "lithuania" to ("🇱🇹" to "Litvánia"),
-    "luxembourg" to ("🇱🇺" to "Luxemburg"),
-    "malaysia" to ("🇲🇾" to "Malajzia"),
-    "mali" to ("🇲🇱" to "Mali"),
-    "malta" to ("🇲🇹" to "Málta"),
-    "moldova" to ("🇲🇩" to "Moldova"),
-    "montenegro" to ("🇲🇪" to "Montenegró"),
-    "north macedonia" to ("🇲🇰" to "Észak-Macedónia"),
-    "macedonia" to ("🇲🇰" to "Észak-Macedónia"),
-    "oman" to ("🇴🇲" to "Omán"),
-    "paraguay" to ("🇵🇾" to "Paraguay"),
-    "peru" to ("🇵🇪" to "Peru"),
-    "philippines" to ("🇵🇭" to "Fülöp-szigetek"),
-    "slovenia" to ("🇸🇮" to "Szlovénia"),
-    "tunisia" to ("🇹🇳" to "Tunézia"),
-    "uganda" to ("🇺🇬" to "Uganda"),
-    "uruguay" to ("🇺🇾" to "Uruguay"),
-    "uzbekistan" to ("🇺🇿" to "Üzbegisztán"),
-    "venezuela" to ("🇻🇪" to "Venezuela"),
-    "vietnam" to ("🇻🇳" to "Vietnám"),
-    "zambia" to ("🇿🇲" to "Zambia"),
-    "zimbabwe" to ("🇿🇼" to "Zimbabwe")
-)
-
-private fun countryFlag(country: String): String {
-    val key = normalizeName(country)
-    return countryData[key]?.first ?: "🌍"
-}
-
-private fun countryHungarian(country: String): String {
-    val key = normalizeName(country)
-    return countryData[key]?.second ?: country.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
-}
-
-private fun leagueHungarian(league: String): String {
-    var cleaned = league.trim()
-    // Remove country prefix like "England: " or "Africa: "
-    val colonIndex = cleaned.indexOf(':')
-    if (colonIndex > 0 && colonIndex < 30) {
-        cleaned = cleaned.substring(colonIndex + 1).trim()
-    }
-
-    val key = normalizeName(cleaned)
-    return when (key) {
-        "premier league" -> "Premier League"
-        "championship" -> "Championship"
-        "league one" -> "League One"
-        "league two" -> "League Two"
-        "national league" -> "National League"
-        "fa cup" -> "Angol FA-kupa"
-        "efl cup", "carabao cup" -> "Angol Ligakupa"
-        "la liga", "laliga" -> "La Liga"
-        "segunda division", "segunda división" -> "Spanyol másodosztály"
-        "copa del rey" -> "Spanyol Király-kupa"
-        "serie a" -> "Serie A"
-        "serie b" -> "Serie B"
-        "coppa italia" -> "Olasz Kupa"
-        "bundesliga" -> "Bundesliga"
-        "2 bundesliga", "2. bundesliga" -> "2. Bundesliga"
-        "dfb pokal" -> "Német Kupa"
-        "ligue 1" -> "Ligue 1"
-        "ligue 2" -> "Ligue 2"
-        "coupe de france" -> "Francia Kupa"
-        "eredivisie" -> "Eredivisie"
-        "primeira liga", "liga portugal" -> "Portugál Liga"
-        "super lig" -> "Török Szuperliga"
-        "champions league", "uefa champions league", "caf champions league" -> "Bajnokok Ligája"
-        "europa league", "uefa europa league" -> "Európa-liga"
-        "conference league", "uefa conference league" -> "Konferencia-liga"
-        "uefa nations league" -> "Nemzetek Ligája"
-        "world cup" -> "Világbajnokság"
-        "european championship", "euro" -> "Európa-bajnokság"
-        "mls" -> "Amerikai Liga (MLS)"
-        "nb i", "otp bank liga" -> "Fizz Liga"
-        "a-league" -> "A-League"
-        "jupiler pro league" -> "Jupiler Pro League"
-        "challenger pro league" -> "Challenger Pro League"
-        "vysshaya liga" -> "Felső Liga"
-        "premier league 2" -> "Premier League 2"
-        else -> cleaned
-    }
-}
-
 @Composable
 fun FlashscoreStyleMatchesScreen(
     apiKey: String,
@@ -767,28 +573,9 @@ fun FlashscoreStyleMatchesScreen(
 ) {
     val offsetOptions = listOf(-2, -1, 0, 1, 2, 3)
 
+    // Ország és bajnokság rendezése magyar ábécé szerint.
     val sortedLeagues = remember(leagues) {
-        val collator = Collator.getInstance(Locale("hu", "HU"))
-        leagues.sortedWith(
-            compareBy<LeagueGroup> { countryHungarian(it.country) }
-                .thenBy { leagueHungarian(it.name) }
-                .let { comparator ->
-                    Comparator { a, b ->
-                        val countryCompare = collator.compare(
-                            countryHungarian(a.country),
-                            countryHungarian(b.country)
-                        )
-                        if (countryCompare != 0) {
-                            countryCompare
-                        } else {
-                            collator.compare(
-                                leagueHungarian(a.name),
-                                leagueHungarian(b.name)
-                            )
-                        }
-                    }
-                }
-        )
+        CountryLeagueLocalization.sortLeagues(leagues)
     }
 
     val visibleLeagues = remember(sortedLeagues, onlyLive) {
@@ -809,7 +596,9 @@ fun FlashscoreStyleMatchesScreen(
 
     val leagueKeys = remember(visibleLeagues) {
         visibleLeagues.mapIndexed { index, (league, _) ->
-            val base = league.id.ifBlank { "${league.country}_${league.name}" }
+            val base = league.id.ifBlank {
+                "${league.country}_${league.name}"
+            }
             "league_${index}_$base"
         }
     }
@@ -946,8 +735,11 @@ fun FlashscoreStyleMatchesScreen(
             ) {
                 visibleLeagues.forEachIndexed { index, (league, matches) ->
                     val key = leagueKeys.getOrElse(index) {
-                        "league_${index}_${league.id.ifBlank { "${league.country}_${league.name}" }}"
+                        "league_${index}_${league.id.ifBlank {
+                            "${league.country}_${league.name}"
+                        }}"
                     }
+
                     val expanded = key in expandedLeagues
 
                     item(key = key) {
@@ -970,7 +762,9 @@ fun FlashscoreStyleMatchesScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                countryFlag(league.country),
+                                CountryLeagueLocalization.countryFlag(
+                                    league.country
+                                ),
                                 style = MaterialTheme.typography.titleMedium
                             )
 
@@ -978,13 +772,17 @@ fun FlashscoreStyleMatchesScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    countryHungarian(league.country),
+                                    CountryLeagueLocalization.countryHungarian(
+                                        league.country
+                                    ),
                                     color = appMuted(),
                                     style = MaterialTheme.typography.labelSmall
                                 )
 
                                 Text(
-                                    leagueHungarian(league.name),
+                                    CountryLeagueLocalization.leagueHungarian(
+                                        league.name
+                                    ),
                                     color = appText(),
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.labelLarge
@@ -1011,7 +809,9 @@ fun FlashscoreStyleMatchesScreen(
                         itemsIndexed(
                             items = matches,
                             key = { matchIndex, match ->
-                                "${key}_match_${match.mainId.ifBlank { matchIndex.toString() }}_$matchIndex"
+                                "${key}_match_${match.mainId.ifBlank {
+                                    matchIndex.toString()
+                                }}_$matchIndex"
                             }
                         ) { _, match ->
                             FlashscoreMatchRow(
@@ -1223,7 +1023,9 @@ fun MatchStatsDetailScreen(
                 }
 
                 Text(
-                    leagueHungarian(selected.leagueName),
+                    CountryLeagueLocalization.leagueHungarian(
+                        selected.leagueName
+                    ),
                     color = appMuted(),
                     style = MaterialTheme.typography.labelLarge
                 )
@@ -1368,14 +1170,17 @@ fun MatchStatsDetailScreen(
                                 typeLower.contains("red") -> "Piros lap"
                                 typeLower.contains("subst") || typeLower.contains("sub") -> "Csere"
                                 typeLower.contains("goal") -> "Gól"
-                                typeLower.isNotBlank() && playerText.isBlank() -> typeLower.replaceFirstChar { it.titlecase() }
+                                typeLower.isNotBlank() && playerText.isBlank() ->
+                                    typeLower.replaceFirstChar { it.titlecase() }
                                 else -> ""
                             }
 
                             val display = buildString {
                                 append("$icon $minText' [$teamLabel]")
                                 if (playerText.isNotBlank()) append(" $playerText")
-                                if (typeLabel.isNotBlank() && !playerText.contains(typeLabel, true)) append(" ($typeLabel)")
+                                if (typeLabel.isNotBlank() && !playerText.contains(typeLabel, true)) {
+                                    append(" ($typeLabel)")
+                                }
                                 append(assist)
                                 append(score)
                             }
