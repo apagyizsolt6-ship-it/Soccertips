@@ -75,15 +75,15 @@ fun SoccertipsApp(api: StatPalApi) {
     var apiKey by remember { mutableStateOf(ApiKeyStorage.getApiKey(context)) }
     var showKeyEditor by remember { mutableStateOf(apiKey.isBlank()) }
 
-    var leagues by remember { mutableStateOf<List<LeagueGroup>>(emptyList()) }
-    var oddsMap by remember { mutableStateOf>>(emptyMap()) }
+    var leagues by remember { mutableStateOf(emptyList<LeagueGroup>()) }
+    var oddsMap by remember { mutableStateOf(emptyMap<String, List<OddItem>>()) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     var onlyLive by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var balance by remember { mutableIntStateOf(10000) }
-    var myBets by remember { mutableStateOf<List<UserBet>>(emptyList()) }
+    var myBets by remember { mutableStateOf(emptyList<UserBet>()) }
 
     fun loadMatches(keyToUse: String) {
         if (keyToUse.isBlank()) {
