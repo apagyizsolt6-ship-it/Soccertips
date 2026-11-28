@@ -33,7 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URL
 
-// Eredmények.com ihletésű színes paletta
 private val BgDark = Color(0xFF0D151C)
 private val CardDark = Color(0xFF16222D)
 private val LeagueHeaderBg = Color(0xFF1E3040)
@@ -74,10 +73,7 @@ class MainActivity : ComponentActivity() {
             )
 
             MaterialTheme(colorScheme = colorScheme) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = BgDark
-                ) {
+                Surface(modifier = Modifier.fillMaxSize(), color = BgDark) {
                     SoccertipsApp(api)
                 }
             }
@@ -117,7 +113,7 @@ fun SoccertipsApp(api: StatPalApi) {
                 errorMessage = null
                 selectedMatchForStats = null
 
-                val fetchedLeagues: List<LeagueGroup> = if (offsetValue == 0) {
+                val fetchedLeagues = if (offsetValue == 0) {
                     api.getLiveMatches(keyToUse).liveMatches?.league ?: emptyList()
                 } else {
                     api.getDailyMatches(offsetValue, keyToUse).data?.league ?: emptyList()
@@ -137,7 +133,6 @@ fun SoccertipsApp(api: StatPalApi) {
                                 }
                             }
                         } catch (_: Exception) {
-                            // Ha egy ligához nincs szorzó, ne álljon le a többi
                         }
                     }
                 }
@@ -166,11 +161,7 @@ fun SoccertipsApp(api: StatPalApi) {
                 ),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "SOCCERTIPS",
-                            fontWeight = FontWeight.ExtraBold,
-                            color = AccentGreen
-                        )
+                        Text("SOCCERTIPS", fontWeight = FontWeight.ExtraBold, color = AccentGreen)
                         Spacer(modifier = Modifier.width(10.dp))
                         Surface(
                             color = AccentCyan.copy(alpha = 0.18f),
@@ -222,11 +213,7 @@ fun SoccertipsApp(api: StatPalApi) {
             }
         }
     ) { padding ->
-        Box(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-        ) {
+        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             if (showKeyEditor) {
                 ApiKeySettingsScreen(
                     api = api,
@@ -248,21 +235,12 @@ fun SoccertipsApp(api: StatPalApi) {
                 )
             } else {
                 when {
-                    isLoading -> CircularProgressIndicator(
-                        color = AccentGreen,
-                        modifier = Modifier.align(Alignment.Center)
-                    )
+                    isLoading -> CircularProgressIndicator(color = AccentGreen, modifier = Modifier.align(Alignment.Center))
                     errorMessage != null -> Column(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(20.dp),
+                        modifier = Modifier.align(Alignment.Center).padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = errorMessage!!,
-                            color = Color(0xFFFF5252),
-                            textAlign = TextAlign.Center
-                        )
+                        Text(errorMessage!!, color = Color(0xFFFF5252), textAlign = TextAlign.Center)
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(
                             onClick = { loadMatches(apiKey, dayOffset) },
@@ -281,11 +259,7 @@ fun SoccertipsApp(api: StatPalApi) {
                         onToggleLive = { onlyLive = it },
                         onRefresh = { loadMatches(apiKey, dayOffset) },
                         onOpenStats = { league, match ->
-                            selectedMatchForStats = SelectedMatchContext(
-                                leagueId = league.id,
-                                leagueName = league.name,
-                                match = match
-                            )
+                            selectedMatchForStats = SelectedMatchContext(league.id, league.name, match)
                         },
                         onPlaceBet = { matchName, pick, odd ->
                             val stake = 500
@@ -303,11 +277,7 @@ fun SoccertipsApp(api: StatPalApi) {
 }
 
 @Composable
-fun TeamCrestImage(
-    teamId: String,
-    apiKey: String,
-    modifier: Modifier = Modifier
-) {
+fun TeamCrestImage(teamId: String, apiKey: String, modifier: Modifier = Modifier) {
     var bitmap by remember(teamId, apiKey) { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(teamId, apiKey) {
@@ -317,9 +287,8 @@ fun TeamCrestImage(
         }
         bitmap = withContext(Dispatchers.IO) {
             try {
-                val urlStr = StatPalService.buildTeamImageUrl(teamId, apiKey)
-                URL(urlStr).openStream().use { stream ->
-                    BitmapFactory.decodeStream(stream)
+                URL(StatPalService.buildTeamImageUrl(teamId, apiKey)).openStream().use {
+                    BitmapFactory.decodeStream(it)
                 }
             } catch (_: Exception) {
                 null
@@ -332,70 +301,30 @@ fun TeamCrestImage(
             bitmap = bitmap!!.asImageBitmap(),
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = modifier
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(LeagueHeaderBg)
-                .padding(2.dp)
+            modifier = modifier.size(20.dp).clip(CircleShape).background(LeagueHeaderBg).padding(2.dp)
         )
     } else {
         Box(
-            modifier = modifier
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(LeagueHeaderBg),
+            modifier = modifier.size(20.dp).clip(CircleShape).background(LeagueHeaderBg),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "⚽",
-                style = MaterialTheme.typography.labelSmall,
-                color = AccentCyan
-            )
+            Text("⚽", style = MaterialTheme.typography.labelSmall, color = AccentCyan)
         }
     }
 }
 
 @Composable
-fun ApiKeySettingsScreen(
-    api: StatPalApi,
-    currentKey: String,
-    onSaveKey: (String) -> Unit
-) {
+fun ApiKeySettingsScreen(api: StatPalApi, currentKey: String, onSaveKey: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var inputKey by remember(currentKey) { mutableStateOf(currentKey) }
     var statusText by remember { mutableStateOf<String?>(null) }
     var isChecking by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Text(
-            text = "StatPal API Kulcs beállítása",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = AccentGreen
-        )
-        Text(
-            text = "Írd be a saját StatPal API kulcsodat. A telefonodon kerül mentésre, így nem kell a GitHub repóba tenni.",
-            color = TextMuted,
-            style = MaterialTheme.typography.bodyMedium
-        )
-
-        OutlinedTextField(
-            value = inputKey,
-            onValueChange = { inputKey = it },
-            label = { Text("access_key") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+    Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("StatPal API Kulcs beállítása", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = AccentGreen)
+        Text("Írd be a saját StatPal API kulcsodat. A telefonodon kerül mentésre.", color = TextMuted, style = MaterialTheme.typography.bodyMedium)
+        OutlinedTextField(value = inputKey, onValueChange = { inputKey = it }, label = { Text("access_key") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(
                 onClick = {
                     scope.launch {
@@ -419,7 +348,6 @@ fun ApiKeySettingsScreen(
             ) {
                 Text(if (isChecking) "Teszt..." else "Kulcs teszt", color = AccentCyan)
             }
-
             Button(
                 onClick = { onSaveKey(inputKey) },
                 modifier = Modifier.weight(1f),
@@ -428,18 +356,9 @@ fun ApiKeySettingsScreen(
                 Text("Mentés", color = Color(0xFF062112), fontWeight = FontWeight.Bold)
             }
         }
-
         statusText?.let {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = CardDark),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = it,
-                    color = AccentGold,
-                    modifier = Modifier.padding(12.dp),
-                    style = MaterialTheme.typography.bodyMedium
-                )
+            Card(colors = CardDefaults.cardColors(containerColor = CardDark), modifier = Modifier.fillMaxWidth()) {
+                Text(it, color = AccentGold, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -462,11 +381,8 @@ fun FlashscoreStyleMatchesScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(LeagueHeaderBg.copy(alpha = 0.75f))
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().background(LeagueHeaderBg.copy(alpha = 0.75f))
+                .horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -480,73 +396,41 @@ fun FlashscoreStyleMatchesScreen(
                 FilterChip(
                     selected = dayOffset == off,
                     onClick = { onSelectOffset(off) },
-                    label = {
-                        Text(
-                            text = label,
-                            fontWeight = if (dayOffset == off) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
+                    label = { Text(label, fontWeight = if (dayOffset == off) FontWeight.Bold else FontWeight.Normal) }
                 )
             }
         }
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(CardDark)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().background(CardDark).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = !onlyLive,
-                    onClick = { onToggleLive(false) },
-                    label = { Text("MIND") }
-                )
-                FilterChip(
-                    selected = onlyLive,
-                    onClick = { onToggleLive(true) },
-                    label = { Text("● ÉLŐ", color = AccentGreen, fontWeight = FontWeight.Bold) }
-                )
+                FilterChip(selected = !onlyLive, onClick = { onToggleLive(false) }, label = { Text("MIND") })
+                FilterChip(selected = onlyLive, onClick = { onToggleLive(true) }, label = { Text("● ÉLŐ", color = AccentGreen, fontWeight = FontWeight.Bold) })
             }
             TextButton(onClick = onRefresh) {
                 Text("Frissít", color = AccentCyan, fontWeight = FontWeight.Bold)
             }
         }
 
-        LazyColumn(
-            contentPadding = PaddingValues(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             leagues.forEachIndexed { leagueIdx, league ->
                 val matches = (league.match ?: emptyList()).filter { match ->
                     if (!onlyLive) true
                     else match.status != "FT" && match.status != "NS" && match.status != "PST" && match.status != "CANC"
                 }
-
                 if (matches.isNotEmpty()) {
                     item(key = "league_${leagueIdx}_${league.id}") {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(LeagueHeaderBg)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth().background(LeagueHeaderBg).padding(horizontal = 12.dp, vertical = 8.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = "${league.country.uppercase()} • ${league.name}",
-                                color = TextPrimary,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.labelLarge
-                            )
+                            Text("${league.country.uppercase()} • ${league.name}", color = TextPrimary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                         }
                     }
-
-                    itemsIndexed(
-                        items = matches,
-                        key = { idx, match -> "match_${leagueIdx}_${idx}_${match.mainId}" }
-                    ) { _, match ->
+                    itemsIndexed(items = matches, key = { idx, match -> "match_${leagueIdx}_${idx}_${match.mainId}" }) { _, match ->
                         FlashscoreMatchRow(
                             match = match,
                             apiKey = apiKey,
@@ -572,7 +456,6 @@ fun FlashscoreMatchRow(
     val isFinished = match.status == "FT"
     val isNotStarted = match.status == "NS" || match.status.isBlank()
     val isLive = !isFinished && !isNotStarted
-
     val statusColor = when {
         isLive -> AccentGreen
         isFinished -> TextMuted
@@ -585,10 +468,7 @@ fun FlashscoreMatchRow(
     val title = "${match.home.name} - ${match.away.name}"
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp)
-            .clickable { onOpenStats() },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).clickable { onOpenStats() },
         colors = CardDefaults.cardColors(containerColor = CardDark),
         border = BorderStroke(
             width = if (isLive) 1.dp else 0.5.dp,
@@ -597,14 +477,8 @@ fun FlashscoreMatchRow(
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.width(58.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.width(58.dp), horizontalAlignment = Alignment.Start) {
                     Text(
                         text = if (isNotStarted) match.time else match.status,
                         color = statusColor,
@@ -612,31 +486,15 @@ fun FlashscoreMatchRow(
                         style = MaterialTheme.typography.labelLarge
                     )
                     if (!isNotStarted) {
-                        Text(
-                            text = match.time,
-                            color = TextMuted,
-                            style = MaterialTheme.typography.labelSmall
-                        )
+                        Text(match.time, color = TextMuted, style = MaterialTheme.typography.labelSmall)
                     }
                 }
-
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             TeamCrestImage(teamId = match.home.id, apiKey = apiKey)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = match.home.name,
-                                color = TextPrimary,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Text(match.home.name, color = TextPrimary, fontWeight = FontWeight.SemiBold)
                         }
                         Text(
                             text = if (isNotStarted) "-" else match.home.goals,
@@ -645,22 +503,11 @@ fun FlashscoreMatchRow(
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
-                        ) {
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             TeamCrestImage(teamId = match.away.id, apiKey = apiKey)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = match.away.name,
-                                color = TextPrimary,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Text(match.away.name, color = TextPrimary, fontWeight = FontWeight.SemiBold)
                         }
                         Text(
                             text = if (isNotStarted) "-" else match.away.goals,
@@ -673,19 +520,10 @@ fun FlashscoreMatchRow(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                TipChipButton("1", homeOdd, Modifier.weight(1f)) {
-                    onPlaceBet(title, "1 (Hazai)", homeOdd)
-                }
-                TipChipButton("X", drawOdd, Modifier.weight(1f)) {
-                    onPlaceBet(title, "X (Döntetlen)", drawOdd)
-                }
-                TipChipButton("2", awayOdd, Modifier.weight(1f)) {
-                    onPlaceBet(title, "2 (Vendég)", awayOdd)
-                }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TipChipButton("1", homeOdd, Modifier.weight(1f)) { onPlaceBet(title, "1 (Hazai)", homeOdd) }
+                TipChipButton("X", drawOdd, Modifier.weight(1f)) { onPlaceBet(title, "X (Döntetlen)", drawOdd) }
+                TipChipButton("2", awayOdd, Modifier.weight(1f)) { onPlaceBet(title, "2 (Vendég)", awayOdd) }
             }
         }
     }
@@ -699,17 +537,14 @@ fun MatchStatsDetailScreen(
     onBack: () -> Unit
 ) {
     var isLoading by remember { mutableStateOf(true) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
     var detail by remember { mutableStateOf<MatchStatsDetail?>(null) }
 
     LaunchedEffect(selected) {
         try {
             isLoading = true
-            errorMsg = null
-            val dateParam = selected.match.date.takeIf { it.isNotBlank() }
             val resp = api.getLeagueMatchStats(
                 leagueId = selected.leagueId,
-                date = dateParam,
+                date = selected.match.date.takeIf { it.isNotBlank() },
                 key = apiKey
             )
             val list = resp.matchStats?.tournament?.matches ?: emptyList()
@@ -718,8 +553,7 @@ fun MatchStatsDetailScreen(
                     it.home.name.equals(selected.match.home.name, ignoreCase = true) &&
                         it.away.name.equals(selected.match.away.name, ignoreCase = true)
                 }
-        } catch (e: Exception) {
-            errorMsg = "Statisztika betöltési hiba: ${e.localizedMessage ?: "Ismeretlen hiba"}"
+        } catch (_: Exception) {
         } finally {
             isLoading = false
         }
@@ -727,26 +561,11 @@ fun MatchStatsDetailScreen(
 
     val matchEvents = selected.match.events?.event ?: emptyList()
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
+    LazyColumn(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = onBack) {
-                    Text("← Vissza", color = AccentCyan, fontWeight = FontWeight.Bold)
-                }
-                Text(
-                    text = selected.leagueName,
-                    color = TextMuted,
-                    style = MaterialTheme.typography.labelLarge
-                )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onBack) { Text("← Vissza", color = AccentCyan, fontWeight = FontWeight.Bold) }
+                Text(selected.leagueName, color = TextMuted, style = MaterialTheme.typography.labelLarge)
             }
         }
 
@@ -756,15 +575,8 @@ fun MatchStatsDetailScreen(
                 border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceAround,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                Column(modifier = Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                             TeamCrestImage(teamId = selected.match.home.id, apiKey = apiKey)
                             Spacer(modifier = Modifier.height(6.dp))
@@ -794,117 +606,46 @@ fun MatchStatsDetailScreen(
 
         if (matchEvents.isNotEmpty()) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = CardDark),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Card(colors = CardDefaults.cardColors(containerColor = CardDark), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Meccsesemények (gólok, lapok, gólpasszok)", color = AccentGold, fontWeight = FontWeight.Bold)
+                        Text("Gólok és lapok", color = AccentGold, fontWeight = FontWeight.Bold)
                         matchEvents.forEach { ev ->
                             val teamLabel = if (ev.team.equals("home", ignoreCase = true)) "Hazai" else "Vendég"
                             val minText = ev.minute + (ev.extraMin?.takeIf { it.isNotBlank() }?.let { "+$it" } ?: "")
-                            val iconAndColor = when {
+                            val (icon, color) = when {
                                 ev.type.contains("goal", ignoreCase = true) -> "⚽" to AccentGreen
                                 ev.type.contains("yellow", ignoreCase = true) -> "🟨" to AccentGold
                                 ev.type.contains("red", ignoreCase = true) -> "🟥" to Color(0xFFFF5252)
                                 else -> "•" to TextMuted
                             }
-                            val assistText = ev.assistPlayer?.takeIf { it.isNotBlank() }?.let { " (gólpassz: $it)" } ?: ""
-                            val scoreText = ev.result?.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""
-                            Text(
-                                text = "${iconAndColor.first} $minText' [$teamLabel] ${ev.player ?: ""}$assistText$scoreText",
-                                color = iconAndColor.second
-                            )
+                            val assist = ev.assistPlayer?.takeIf { it.isNotBlank() }?.let { " (gólpassz: $it)" } ?: ""
+                            val score = ev.result?.takeIf { it.isNotBlank() }?.let { " $it" } ?: ""
+                            Text("$icon $minText' [$teamLabel] ${ev.player ?: ""}$assist$score", color = color)
                         }
                     }
                 }
             }
         }
 
-        when {
-            isLoading -> item {
-                Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+        if (isLoading) {
+            item {
+                Box(modifier = Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = AccentGreen)
                 }
             }
-            errorMsg != null -> item {
-                Text(errorMsg!!, color = Color(0xFFFF5252))
-            }
-            detail == null -> item {
-                if (matchEvents.isEmpty()) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = CardDark),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Ehhez a meccshez még nem érhető el részletes statisztika vagy esemény adat.",
-                            color = TextMuted,
-                            modifier = Modifier.padding(14.dp)
-                        )
-                    }
-                }
-            }
-            else -> {
-                val homeStats = detail!!.teamStats?.home
-                val awayStats = detail!!.teamStats?.away
-
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = CardDark),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Csapatstatisztikák", color = AccentGreen, fontWeight = FontWeight.Bold)
-                            StatComparisonRow("xG", homeStats?.expectedGoals?.total ?: "-", awayStats?.expectedGoals?.total ?: "-")
-                            StatComparisonRow("Összes lövés", homeStats?.shots?.total ?: "-", awayStats?.shots?.total ?: "-")
-                            StatComparisonRow("Kapura lövés", homeStats?.shots?.ongoal ?: "-", awayStats?.shots?.ongoal ?: "-")
-                            StatComparisonRow("Szögletek", homeStats?.corners?.total ?: "-", awayStats?.corners?.total ?: "-")
-                            StatComparisonRow("Sárga lapok", homeStats?.yellowcards?.total ?: "-", awayStats?.yellowcards?.total ?: "-")
-                            StatComparisonRow("Piros lapok", homeStats?.redcards?.total ?: "-", awayStats?.redcards?.total ?: "-")
-                            StatComparisonRow("Szabálytalanságok", homeStats?.fouls?.total ?: "-", awayStats?.fouls?.total ?: "-")
-                        }
-                    }
-                }
-
-                val homeGoals = detail!!.eventSummary?.home?.goals ?: emptyList()
-                val awayGoals = detail!!.eventSummary?.away?.goals ?: emptyList()
-                val homeYellows = detail!!.eventSummary?.home?.yellowcards?.event ?: emptyList()
-                val awayYellows = detail!!.eventSummary?.away?.yellowcards?.event ?: emptyList()
-
-                if (homeGoals.isNotEmpty() || awayGoals.isNotEmpty() || homeYellows.isNotEmpty() || awayYellows.isNotEmpty()) {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = CardDark),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Összegzett gólok és lapok", color = AccentGold, fontWeight = FontWeight.Bold)
-                                homeGoals.forEach { g ->
-                                    Text(
-                                        text = "⚽ Hazai ${g.minute}'${g.extraMin?.takeIf { it.isNotBlank() }?.let { "+$it" } ?: ""} — ${g.playerName}",
-                                        color = AccentGreen
-                                    )
-                                }
-                                awayGoals.forEach { g ->
-                                    Text(
-                                        text = "⚽ Vendég ${g.minute}'${g.extraMin?.takeIf { it.isNotBlank() }?.let { "+$it" } ?: ""} — ${g.playerName}",
-                                        color = AccentCyan
-                                    )
-                                }
-                                homeYellows.forEach { c ->
-                                    Text(
-                                        text = "🟨 Hazai ${c.minute}' — ${c.playerName} (${c.comment ?: "Sárga lap"})",
-                                        color = AccentGold
-                                    )
-                                }
-                                awayYellows.forEach { c ->
-                                    Text(
-                                        text = "🟨 Vendég ${c.minute}' — ${c.playerName} (${c.comment ?: "Sárga lap"})",
-                                        color = AccentGold
-                                    )
-                                }
-                            }
-                        }
+        } else if (detail != null) {
+            val h = detail!!.teamStats?.home
+            val a = detail!!.teamStats?.away
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = CardDark), modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Csapatstatisztikák", color = AccentGreen, fontWeight = FontWeight.Bold)
+                        StatComparisonRow("xG", h?.expectedGoals?.total ?: "-", a?.expectedGoals?.total ?: "-")
+                        StatComparisonRow("Lövések", h?.shots?.total ?: "-", a?.shots?.total ?: "-")
+                        StatComparisonRow("Kapura lövés", h?.shots?.ongoal ?: "-", a?.shots?.ongoal ?: "-")
+                        StatComparisonRow("Szögletek", h?.corners?.total ?: "-", a?.corners?.total ?: "-")
+                        StatComparisonRow("Sárga lapok", h?.yellowcards?.total ?: "-", a?.yellowcards?.total ?: "-")
+                        StatComparisonRow("Piros lapok", h?.redcards?.total ?: "-", a?.redcards?.total ?: "-")
                     }
                 }
             }
@@ -914,10 +655,7 @@ fun MatchStatsDetailScreen(
 
 @Composable
 private fun StatComparisonRow(label: String, homeVal: String, awayVal: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(homeVal.ifBlank { "-" }, color = TextPrimary, fontWeight = FontWeight.Bold)
         Text(label, color = TextMuted)
         Text(awayVal.ifBlank { "-" }, color = TextPrimary, fontWeight = FontWeight.Bold)
@@ -925,12 +663,7 @@ private fun StatComparisonRow(label: String, homeVal: String, awayVal: String) {
 }
 
 @Composable
-fun TipChipButton(
-    label: String,
-    odd: Double,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
+fun TipChipButton(label: String, odd: Double, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = modifier,
@@ -943,19 +676,8 @@ fun TipChipButton(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = label,
-                color = AccentCyan,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.labelLarge
-            )
-            Text(
-                text = String.format("%.2f", odd),
-                color = AccentGold,
-                fontWeight = FontWeight.ExtraBold,
-                style = MaterialTheme.typography.labelLarge,
-                textAlign = TextAlign.End
-            )
+            Text(label, color = AccentCyan, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+            Text(String.format("%.2f", odd), color = AccentGold, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
         }
     }
 }
@@ -967,10 +689,7 @@ fun BetsHistoryScreen(bets: List<UserBet>) {
             Text("Még nincs megtett tipp a szelvényeden.", color = TextMuted)
         }
     } else {
-        LazyColumn(
-            contentPadding = PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             itemsIndexed(bets, key = { idx, _ -> "bet_$idx" }) { _, bet ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = CardDark),
@@ -981,11 +700,7 @@ fun BetsHistoryScreen(bets: List<UserBet>) {
                         Text(bet.matchName, fontWeight = FontWeight.Bold, color = TextPrimary)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text("Tipp: ${bet.pick}  •  Szorzó: ${String.format("%.2f", bet.odd)}", color = AccentGold)
-                        Text(
-                            text = "Tét: ${bet.stake} pt  →  Várható: ${(bet.stake * bet.odd).toInt()} pt",
-                            color = AccentGreen,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("Tét: ${bet.stake} pt  →  Várható: ${(bet.stake * bet.odd).toInt()} pt", color = AccentGreen, fontWeight = FontWeight.Bold)
                     }
                 }
             }
