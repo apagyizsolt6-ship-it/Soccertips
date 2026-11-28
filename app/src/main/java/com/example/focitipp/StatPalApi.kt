@@ -14,57 +14,247 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 import java.lang.reflect.Type
 
+// ============================================================
+// API KEY STORAGE
+// ============================================================
+
 object ApiKeyStorage {
+
     private const val PREFS_NAME = "soccertips_prefs"
     private const val KEY_API = "statpal_api_key"
 
     fun getApiKey(context: Context): String {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_API, "") ?: ""
+        return context.getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE
+        ).getString(KEY_API, "") ?: ""
     }
 
     fun saveApiKey(context: Context, key: String) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
+        context.getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE
+        ).edit()
             .putString(KEY_API, key.trim())
             .apply()
     }
 }
 
+// ============================================================
+// UNIVERSAL LIST DESERIALIZER
+// Supports:
+// - JSON array
+// - Single JSON object
+// - null
+// - Missing/invalid values
+// ============================================================
+
 private inline fun <reified T> anyListDeserializer(): JsonDeserializer<List<T>> {
-    return JsonDeserializer { json: JsonElement?, _: Type?, ctx: JsonDeserializationContext? ->
-        if (json == null || json.isJsonNull || ctx == null) return@JsonDeserializer emptyList()
+
+    return JsonDeserializer { json: JsonElement?,
+                              _: Type?,
+                              context: JsonDeserializationContext? ->
+
+        if (json == null || json.isJsonNull || context == null) {
+            return@JsonDeserializer emptyList<T>()
+        }
+
         when {
-            json.isJsonArray -> json.asJsonArray.mapNotNull { item ->
-                if (item == null || item.isJsonNull) null else ctx.deserialize<T>(item, T::class.java)
+
+            json.isJsonArray -> {
+                json.asJsonArray.mapNotNull { item ->
+
+                    if (item == null || item.isJsonNull) {
+                        null
+                    } else {
+                        context.deserialize<T>(
+                            item,
+                            T::class.java
+                        )
+                    }
+                }
             }
+
             json.isJsonObject -> {
-                val single: T? = ctx.deserialize(json, T::class.java)
-                if (single != null) listOf(single) else emptyList()
+                val single = context.deserialize<T>(
+                    json,
+                    T::class.java
+                )
+
+                if (single != null) {
+                    listOf(single)
+                } else {
+                    emptyList()
+                }
             }
+
             else -> emptyList()
         }
     }
 }
 
-private class DailyMatchesDeserializer : JsonDeserializer<DailyMatchesResponse> {
+// ============================================================
+// LEAGUE GROUP DESERIALIZER
+//
+// FIX:
+// StatPal may return:
+//
+// "match": [ { ... }, { ... } ]
+//
+// OR:
+//
+// "match": { ... }
+//
+// This converts both formats into List<SoccerMatch>.
+// ============================================================
+
+private class LeagueGroupDeserializer :
+    JsonDeserializer<LeagueGroup> {
+
+    override fun deserialize(
+        json: JsonElement?,
+        typeOfT: Type?,
+        context: JsonDeserializationContext?
+    ): LeagueGroup {
+
+        if (json == null ||
+            !json.isJsonObject ||
+            context == null
+        ) {
+            return LeagueGroup()
+        }
+
+        val obj = json.asJsonObject
+
+        val matches = mutableListOf<SoccerMatch>()
+
+        val matchElement = obj.get("match")
+
+        when {
+
+            matchElement == null || matchElement.isJsonNull -> {
+                // No matches
+            }
+
+            matchElement.isJsonArray -> {
+
+                matchElement.asJsonArray.forEach { item ->
+
+                    if (item != null && !item.isJsonNull) {
+
+                        try {
+                            val match =
+                                context.deserialize<SoccerMatch>(
+                                    item,
+                                    SoccerMatch::class.java
+                                )
+
+                            if (match != null) {
+                                matches.add(match)
+                            }
+
+                        } catch (_: Exception) {
+                            // Skip invalid match without breaking league
+                        }
+                    }
+                }
+            }
+
+            matchElement.isJsonObject -> {
+
+                try {
+                    val match =
+                        context.deserialize<SoccerMatch>(
+                            matchElement,
+                            SoccerMatch::class.java
+                        )
+
+                    if (match != null) {
+                        matches.add(match)
+                    }
+
+                } catch (_: Exception) {
+                    // Skip invalid single match
+                }
+            }
+
+            else -> {
+                // Unexpected format - return empty match list
+            }
+        }
+
+        return LeagueGroup(
+            id = obj.get("id")
+                ?.takeIf { it.isJsonPrimitive }
+                ?.asString
+                ?: "",
+
+            country = obj.get("country")
+                ?.takeIf { it.isJsonPrimitive }
+                ?.asString
+                ?: "",
+
+            name = obj.get("name")
+                ?.takeIf { it.isJsonPrimitive }
+                ?.asString
+                ?: "",
+
+            match = matches
+        )
+    }
+}
+
+// ============================================================
+// DAILY MATCHES DESERIALIZER
+// ============================================================
+
+private class DailyMatchesDeserializer :
+    JsonDeserializer<DailyMatchesResponse> {
+
     override fun deserialize(
         json: JsonElement?,
         typeOfT: Type?,
         context: JsonDeserializationContext?
     ): DailyMatchesResponse {
-        if (json == null || !json.isJsonObject || context == null) return DailyMatchesResponse()
+
+        if (json == null ||
+            !json.isJsonObject ||
+            context == null
+        ) {
+            return DailyMatchesResponse()
+        }
+
         val obj = json.asJsonObject
-        val key = obj.keySet().firstOrNull { it.startsWith("matches_") }
-        val data = key?.let { obj.get(it) }?.takeIf { it.isJsonObject }
-            ?.let { context.deserialize<LiveMatchesData>(it, LiveMatchesData::class.java) }
-        return DailyMatchesResponse(data = data)
+
+        val key = obj.keySet()
+            .firstOrNull { it.startsWith("matches_") }
+
+        val data = key
+            ?.let { obj.get(it) }
+            ?.takeIf { it.isJsonObject }
+            ?.let {
+                context.deserialize<LiveMatchesData>(
+                    it,
+                    LiveMatchesData::class.java
+                )
+            }
+
+        return DailyMatchesResponse(
+            data = data
+        )
     }
 }
 
+// ============================================================
+// STATPAL API
+// ============================================================
+
 interface StatPalApi {
+
     @GET("v2/soccer/matches/live")
-    suspend fun getLiveMatches(@Query("access_key") key: String): LiveMatchesResponse
+    suspend fun getLiveMatches(
+        @Query("access_key") key: String
+    ): LiveMatchesResponse
 
     @GET("v2/soccer/matches/daily")
     suspend fun getDailyMatches(
@@ -86,45 +276,122 @@ interface StatPalApi {
     ): MatchStatsResponse
 
     @GET("user-request-count")
-    suspend fun getRequestCount(@Query("access_key") key: String): RequestCountResponse
+    suspend fun getRequestCount(
+        @Query("access_key") key: String
+    ): RequestCountResponse
 }
 
-object StatPalService {
-    private const val BASE_URL = "https://statpal.io/api/"
+// ============================================================
+// STATPAL SERVICE
+// ============================================================
 
-    fun buildTeamImageUrl(teamId: String, apiKey: String): String {
-        return "${BASE_URL}v2/soccer/images?type=team&id=${teamId.trim()}&access_key=${apiKey.trim()}"
+object StatPalService {
+
+    private const val BASE_URL =
+        "https://statpal.io/api/"
+
+    fun buildTeamImageUrl(
+        teamId: String,
+        apiKey: String
+    ): String {
+
+        return "${BASE_URL}v2/soccer/images" +
+                "?type=team" +
+                "&id=${teamId.trim()}" +
+                "&access_key=${apiKey.trim()}"
     }
 
     fun create(): StatPalApi {
+
         val gson = GsonBuilder()
-            .registerTypeAdapter(DailyMatchesResponse::class.java, DailyMatchesDeserializer())
-            .registerTypeAdapter(object : TypeToken<List<LeagueGroup>>() {}.type, anyListDeserializer<LeagueGroup>())
-            .registerTypeAdapter(object : TypeToken<List<SoccerMatch>>() {}.type, anyListDeserializer<SoccerMatch>())
-            .registerTypeAdapter(object : TypeToken<List<MatchEventItem>>() {}.type, anyListDeserializer<MatchEventItem>())
-            .registerTypeAdapter(object : TypeToken<List<OddsMatch>>() {}.type, anyListDeserializer<OddsMatch>())
-            .registerTypeAdapter(object : TypeToken<List<OddsMarket>>() {}.type, anyListDeserializer<OddsMarket>())
-            .registerTypeAdapter(object : TypeToken<List<Bookmaker>>() {}.type, anyListDeserializer<Bookmaker>())
-            .registerTypeAdapter(object : TypeToken<List<OddItem>>() {}.type, anyListDeserializer<OddItem>())
-            .registerTypeAdapter(object : TypeToken<List<MatchStatsDetail>>() {}.type, anyListDeserializer<MatchStatsDetail>())
+
+            .registerTypeAdapter(
+                DailyMatchesResponse::class.java,
+                DailyMatchesDeserializer()
+            )
+
+            // FIX: Handle LeagueGroup.match as object or array
+            .registerTypeAdapter(
+                LeagueGroup::class.java,
+                LeagueGroupDeserializer()
+            )
+
+            .registerTypeAdapter(
+                object : TypeToken<List<LeagueGroup>>() {}.type,
+                anyListDeserializer<LeagueGroup>()
+            )
+
+            .registerTypeAdapter(
+                object : TypeToken<List<SoccerMatch>>() {}.type,
+                anyListDeserializer<SoccerMatch>()
+            )
+
+            .registerTypeAdapter(
+                object : TypeToken<List<MatchEventItem>>() {}.type,
+                anyListDeserializer<MatchEventItem>()
+            )
+
+            .registerTypeAdapter(
+                object : TypeToken<List<OddsMatch>>() {}.type,
+                anyListDeserializer<OddsMatch>()
+            )
+
+            .registerTypeAdapter(
+                object : TypeToken<List<OddsMarket>>() {}.type,
+                anyListDeserializer<OddsMarket>()
+            )
+
+            .registerTypeAdapter(
+                object : TypeToken<List<Bookmaker>>() {}.type,
+                anyListDeserializer<Bookmaker>()
+            )
+
+            .registerTypeAdapter(
+                object : TypeToken<List<OddItem>>() {}.type,
+                anyListDeserializer<OddItem>()
+            )
+
+            .registerTypeAdapter(
+                object : TypeToken<List<MatchStatsDetail>>() {}.type,
+                anyListDeserializer<MatchStatsDetail>()
+            )
+
             .create()
 
         return Retrofit.Builder()
             .baseUrl(BASE_URL)
-            .addConverterFactory(GsonConverterFactory.create(gson))
+            .addConverterFactory(
+                GsonConverterFactory.create(gson)
+            )
             .build()
             .create(StatPalApi::class.java)
     }
 }
 
+// ============================================================
+// REQUEST COUNT
+// ============================================================
+
 data class RequestCountResponse(
-    @SerializedName("access_key") val accessKey: String? = null,
-    @SerializedName("current_date") val currentDate: String? = null,
-    @SerializedName("request_count") val requestCount: Int? = null
+
+    @SerializedName("access_key")
+    val accessKey: String? = null,
+
+    @SerializedName("current_date")
+    val currentDate: String? = null,
+
+    @SerializedName("request_count")
+    val requestCount: Int? = null
 )
 
+// ============================================================
+// LIVE MATCHES
+// ============================================================
+
 data class LiveMatchesResponse(
-    @SerializedName("live_matches") val liveMatches: LiveMatchesData? = null
+
+    @SerializedName("live_matches")
+    val liveMatches: LiveMatchesData? = null
 )
 
 data class DailyMatchesResponse(
@@ -135,82 +402,205 @@ data class LiveMatchesData(
     val league: List<LeagueGroup>? = emptyList()
 )
 
+// ============================================================
+// LEAGUE
+// ============================================================
+
 data class LeagueGroup(
+
     val id: String = "",
+
     val country: String = "",
+
     val name: String = "",
+
     val match: List<SoccerMatch>? = emptyList()
 )
 
+// ============================================================
+// SOCCER MATCH
+// ============================================================
+
 data class SoccerMatch(
-    @SerializedName("main_id") val mainId: String = "",
+
+    @SerializedName("main_id")
+    val mainId: String = "",
+
     val status: String = "",
+
     val date: String = "",
+
     val time: String = "",
+
     val home: TeamSide = TeamSide(),
+
     val away: TeamSide = TeamSide(),
+
     val events: MatchEventsWrapper? = null
 )
+
+// ============================================================
+// MATCH EVENTS
+// ============================================================
 
 data class MatchEventsWrapper(
     val event: List<MatchEventItem>? = emptyList()
 )
 
 data class MatchEventItem(
+
     val id: String = "",
+
     val type: String = "",
+
     val team: String = "",
+
     val minute: String = "",
-    @SerializedName("extra_min") val extraMin: String? = null,
+
+    @SerializedName("extra_min")
+    val extraMin: String? = null,
+
     val player: String? = null,
-    @SerializedName("assist_player") val assistPlayer: String? = null,
+
+    @SerializedName("assist_player")
+    val assistPlayer: String? = null,
+
     val result: String? = null
 )
 
+// ============================================================
+// TEAM
+// ============================================================
+
 data class TeamSide(
+
     val id: String = "",
+
     val name: String = "",
+
     val goals: String = "0"
 )
 
+// ============================================================
+// PREMATCH ODDS
+// ============================================================
+
 data class PrematchOddsResponse(
-    @SerializedName("prematch_odds") val prematchOdds: PrematchOddsData? = null
+
+    @SerializedName("prematch_odds")
+    val prematchOdds: PrematchOddsData? = null
 )
 
-data class PrematchOddsData(val league: OddsLeague? = null)
-data class OddsLeague(val match: List<OddsMatch>? = emptyList())
+data class PrematchOddsData(
+    val league: OddsLeague? = null
+)
+
+data class OddsLeague(
+    val match: List<OddsMatch>? = emptyList()
+)
+
 data class OddsMatch(
-    @SerializedName("main_id") val mainId: String = "",
+
+    @SerializedName("main_id")
+    val mainId: String = "",
+
     val odds: List<OddsMarket>? = emptyList()
 )
-data class OddsMarket(val name: String = "", val bookmaker: List<Bookmaker>? = emptyList())
-data class Bookmaker(val odd: List<OddItem>? = emptyList())
-data class OddItem(val name: String = "", val value: String = "")
 
-data class MatchStatsResponse(@SerializedName("match-stats") val matchStats: MatchStatsContainer? = null)
-data class MatchStatsContainer(val tournament: MatchStatsTournament? = null)
-data class MatchStatsTournament(
-    val id: String = "",
+data class OddsMarket(
+
     val name: String = "",
+
+    val bookmaker: List<Bookmaker>? = emptyList()
+)
+
+data class Bookmaker(
+    val odd: List<OddItem>? = emptyList()
+)
+
+data class OddItem(
+
+    val name: String = "",
+
+    val value: String = ""
+)
+
+// ============================================================
+// MATCH STATISTICS
+// ============================================================
+
+data class MatchStatsResponse(
+
+    @SerializedName("match-stats")
+    val matchStats: MatchStatsContainer? = null
+)
+
+data class MatchStatsContainer(
+    val tournament: MatchStatsTournament? = null
+)
+
+data class MatchStatsTournament(
+
+    val id: String = "",
+
+    val name: String = "",
+
     val matches: List<MatchStatsDetail>? = emptyList()
 )
+
 data class MatchStatsDetail(
-    @SerializedName("main_id") val mainId: String = "",
+
+    @SerializedName("main_id")
+    val mainId: String = "",
+
     val date: String = "",
+
     val time: String = "",
+
     val status: String = "",
+
     val home: TeamSide = TeamSide(),
+
     val away: TeamSide = TeamSide(),
-    @SerializedName("team_stats") val teamStats: TeamStatsPair? = null
+
+    @SerializedName("team_stats")
+    val teamStats: TeamStatsPair? = null
 )
-data class TeamStatsPair(val home: SideStatMetrics? = null, val away: SideStatMetrics? = null)
+
+// ============================================================
+// TEAM STATISTICS
+// ============================================================
+
+data class TeamStatsPair(
+
+    val home: SideStatMetrics? = null,
+
+    val away: SideStatMetrics? = null
+)
+
 data class SideStatMetrics(
+
     val corners: StatTotalValue? = null,
-    @SerializedName("expected_goals") val expectedGoals: StatTotalValue? = null,
+
+    @SerializedName("expected_goals")
+    val expectedGoals: StatTotalValue? = null,
+
     val fouls: StatTotalValue? = null,
+
     val shots: ShotsStatValue? = null,
+
     val yellowcards: StatTotalValue? = null,
+
     val redcards: StatTotalValue? = null
 )
-data class StatTotalValue(val total: String? = null)
-data class ShotsStatValue(val total: String? = null, val ongoal: String? = null)
+
+data class StatTotalValue(
+    val total: String? = null
+)
+
+data class ShotsStatValue(
+
+    val total: String? = null,
+
+    val ongoal: String? = null
+)
