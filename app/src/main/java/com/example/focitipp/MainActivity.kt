@@ -73,6 +73,134 @@ private fun appText(): Color =
 private fun appMuted(): Color =
     if (LocalAppDark.current) TextMuted else MutedLight
 
+/**
+ * Egységes mérkőzésstátusz-besorolás.
+ *
+ * Fontos: az ismeretlen státusz nem számít élőnek.
+ */
+private enum class MatchStatusType {
+    LIVE,
+    NOT_STARTED,
+    FINISHED,
+    POSTPONED,
+    CANCELLED,
+    SUSPENDED,
+    INTERRUPTED,
+    ABANDONED,
+    UNKNOWN
+}
+
+private fun normalizeMatchStatus(status: String?): String {
+    return status
+        ?.trim()
+        ?.uppercase(Locale.ROOT)
+        ?.replace('-', '_')
+        ?.replace(' ', '_')
+        .orEmpty()
+}
+
+private fun classifyMatchStatus(status: String?): MatchStatusType {
+    return when (normalizeMatchStatus(status)) {
+        // Ténylegesen zajló mérkőzések.
+        "LIVE",
+        "INPLAY",
+        "IN_PLAY",
+        "1H",
+        "2H",
+        "HT",
+        "ET",
+        "BT",
+        "P",
+        "FIRST_HALF",
+        "SECOND_HALF",
+        "EXTRA_TIME",
+        "PENALTY_SHOOTOUT" -> MatchStatusType.LIVE
+
+        // Befejezett mérkőzések.
+        "FT",
+        "AET",
+        "PENS",
+        "FT_PEN",
+        "FINISHED",
+        "COMPLETED",
+        "AFTER_EXTRA_TIME",
+        "AFTER_PENALTIES" -> MatchStatusType.FINISHED
+
+        // Még el sem kezdődött mérkőzések.
+        "",
+        "NS",
+        "TBD",
+        "SCHEDULED",
+        "NOT_STARTED",
+        "NOTSTARTED",
+        "UPCOMING" -> MatchStatusType.NOT_STARTED
+
+        // Elhalasztott mérkőzések.
+        "PST",
+        "POSTPONED",
+        "DELAYED" -> MatchStatusType.POSTPONED
+
+        // Törölt mérkőzések.
+        "CANC",
+        "CANCELLED",
+        "CANCELED" -> MatchStatusType.CANCELLED
+
+        // Felfüggesztett mérkőzések.
+        "SUSP",
+        "SUSPENDED" -> MatchStatusType.SUSPENDED
+
+        // Megszakított mérkőzések.
+        "INT",
+        "INTERRUPTED" -> MatchStatusType.INTERRUPTED
+
+        // Feladott vagy félbeszakadt mérkőzések.
+        "ABD",
+        "ABANDONED" -> MatchStatusType.ABANDONED
+
+        // Egyéb, nem élő státuszok.
+        "AWD",
+        "WO",
+        "WALKOVER" -> MatchStatusType.FINISHED
+
+        // Ismeretlen státuszt nem tekintünk élőnek.
+        else -> MatchStatusType.UNKNOWN
+    }
+}
+
+private fun isLiveMatch(status: String?): Boolean =
+    classifyMatchStatus(status) == MatchStatusType.LIVE
+
+private fun matchStatusLabel(status: String?): String {
+    return when (classifyMatchStatus(status)) {
+        MatchStatusType.LIVE -> {
+            val normalized = normalizeMatchStatus(status)
+            when (normalized) {
+                "HT" -> "FÉLIDŐ"
+                "ET" -> "HOSSZABBÍTÁS"
+                "BT" -> "SZÜNET"
+                "P", "PENALTY_SHOOTOUT" -> "TIZENEGYESEK"
+                else -> "ÉLŐ"
+            }
+        }
+
+        MatchStatusType.NOT_STARTED -> "KEZDÉS"
+
+        MatchStatusType.FINISHED -> "VÉGE"
+
+        MatchStatusType.POSTPONED -> "HALASZTVA"
+
+        MatchStatusType.CANCELLED -> "TÖRÖLVE"
+
+        MatchStatusType.SUSPENDED -> "FELFÜGGESZTVE"
+
+        MatchStatusType.INTERRUPTED -> "MEGSZAKÍTVA"
+
+        MatchStatusType.ABANDONED -> "FÉLBESZAKADT"
+
+        MatchStatusType.UNKNOWN -> "NEM ELÉRHETŐ"
+    }
+}
+
 object ThemeStorage {
     private const val PREFS = "soccertips_prefs"
     private const val KEY_DARK = "dark_theme"
@@ -578,16 +706,11 @@ fun FlashscoreStyleMatchesScreen(
         CountryLeagueLocalization.sortLeagues(leagues)
     }
 
+    // Az élő szűrő kizárólag a közös státuszbesorolásra támaszkodik.
     val visibleLeagues = remember(sortedLeagues, onlyLive) {
         sortedLeagues.mapNotNull { league ->
             val matches = (league.match ?: emptyList()).filter { match ->
-                if (!onlyLive) {
-                    true
-                } else {
-                    match.status !in listOf(
-                        "FT", "NS", "PST", "CANC", "ABD", "AWD", "WO"
-                    )
-                }
+                !onlyLive || isLiveMatch(match.status)
             }
 
             if (matches.isNotEmpty()) league to matches else null
@@ -835,14 +958,38 @@ fun FlashscoreMatchRow(
     apiKey: String,
     onOpenStats: () -> Unit
 ) {
-    val isFinished = match.status == "FT"
-    val isNotStarted = match.status == "NS" || match.status.isBlank()
-    val isLive = !isFinished && !isNotStarted
+    val statusType = classifyMatchStatus(match.status)
+    val isLive = statusType == MatchStatusType.LIVE
+    val isNotStarted = statusType == MatchStatusType.NOT_STARTED
+    val isFinished = statusType == MatchStatusType.FINISHED
 
-    val statusColor = when {
-        isLive -> AccentGreen
-        isFinished -> appMuted()
-        else -> AccentCyan
+    val statusColor = when (statusType) {
+        MatchStatusType.LIVE -> AccentGreen
+        MatchStatusType.FINISHED -> appMuted()
+        MatchStatusType.NOT_STARTED -> AccentCyan
+        MatchStatusType.POSTPONED,
+        MatchStatusType.CANCELLED,
+        MatchStatusType.SUSPENDED,
+        MatchStatusType.INTERRUPTED,
+        MatchStatusType.ABANDONED,
+        MatchStatusType.UNKNOWN -> AccentGold
+    }
+
+    val statusText = when (statusType) {
+        MatchStatusType.NOT_STARTED -> match.time.ifBlank {
+            matchStatusLabel(match.status)
+        }
+
+        MatchStatusType.LIVE -> {
+            val label = matchStatusLabel(match.status)
+            if (label == "ÉLŐ") {
+                "● ÉLŐ"
+            } else {
+                label
+            }
+        }
+
+        else -> matchStatusLabel(match.status)
     }
 
     Card(
@@ -869,17 +1016,17 @@ fun FlashscoreMatchRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(
-                    modifier = Modifier.width(58.dp),
+                    modifier = Modifier.width(88.dp),
                     horizontalAlignment = Alignment.Start
                 ) {
                     Text(
-                        text = if (isNotStarted) match.time else match.status,
+                        text = statusText,
                         color = statusColor,
                         fontWeight = FontWeight.ExtraBold,
                         style = MaterialTheme.typography.labelLarge
                     )
 
-                    if (!isNotStarted) {
+                    if (!isNotStarted && match.time.isNotBlank()) {
                         Text(
                             match.time,
                             color = appMuted(),
@@ -1101,7 +1248,7 @@ fun MatchStatsDetailScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = "Státusz: ${selected.match.status.ifBlank { "-" }} • ${selected.match.date} ${selected.match.time}",
+                        text = "Státusz: ${matchStatusLabel(selected.match.status)} • ${selected.match.date} ${selected.match.time}",
                         color = AccentGreen,
                         style = MaterialTheme.typography.labelLarge
                     )
