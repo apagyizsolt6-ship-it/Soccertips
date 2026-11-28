@@ -429,7 +429,7 @@ fun TeamCrestImage(
             contentDescription = "Csapatlogó",
             contentScale = ContentScale.Fit,
             modifier = modifier
-                .size(22.dp)
+                .size(28.dp)
                 .clip(CircleShape)
                 .background(appHeader())
                 .padding(2.dp)
@@ -437,14 +437,14 @@ fun TeamCrestImage(
     } else {
         Box(
             modifier = modifier
-                .size(22.dp)
+                .size(28.dp)
                 .clip(CircleShape)
                 .background(appHeader()),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 "⚽",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 color = AccentCyan
             )
         }
@@ -573,121 +573,157 @@ private fun normalizeName(value: String): String =
         .replace("á", "a")
         .replace("í", "i")
 
+private val countryData = mapOf(
+    "england" to ("🏴" to "Anglia"),
+    "united kingdom" to ("🇬🇧" to "Egyesült Királyság"),
+    "uk" to ("🇬🇧" to "Egyesült Királyság"),
+    "scotland" to ("🏴󠁧󠁢󠁳󠁣󠁴󠁿" to "Skócia"),
+    "wales" to ("🏴󠁧󠁢󠁷󠁬󠁳󠁿" to "Wales"),
+    "northern ireland" to ("🇬🇧" to "Észak-Írország"),
+    "hungary" to ("🇭🇺" to "Magyarország"),
+    "germany" to ("🇩🇪" to "Németország"),
+    "spain" to ("🇪🇸" to "Spanyolország"),
+    "italy" to ("🇮🇹" to "Olaszország"),
+    "france" to ("🇫🇷" to "Franciaország"),
+    "portugal" to ("🇵🇹" to "Portugália"),
+    "netherlands" to ("🇳🇱" to "Hollandia"),
+    "holland" to ("🇳🇱" to "Hollandia"),
+    "belgium" to ("🇧🇪" to "Belgium"),
+    "turkey" to ("🇹🇷" to "Törökország"),
+    "turkiye" to ("🇹🇷" to "Törökország"),
+    "greece" to ("🇬🇷" to "Görögország"),
+    "austria" to ("🇦🇹" to "Ausztria"),
+    "switzerland" to ("🇨🇭" to "Svájc"),
+    "poland" to ("🇵🇱" to "Lengyelország"),
+    "czech republic" to ("🇨🇿" to "Csehország"),
+    "czechia" to ("🇨🇿" to "Csehország"),
+    "slovakia" to ("🇸🇰" to "Szlovákia"),
+    "romania" to ("🇷🇴" to "Románia"),
+    "croatia" to ("🇭🇷" to "Horvátország"),
+    "serbia" to ("🇷🇸" to "Szerbia"),
+    "ukraine" to ("🇺🇦" to "Ukrajna"),
+    "russia" to ("🇷🇺" to "Oroszország"),
+    "denmark" to ("🇩🇰" to "Dánia"),
+    "sweden" to ("🇸🇪" to "Svédország"),
+    "norway" to ("🇳🇴" to "Norvégia"),
+    "finland" to ("🇫🇮" to "Finnország"),
+    "ireland" to ("🇮🇪" to "Írország"),
+    "usa" to ("🇺🇸" to "Egyesült Államok"),
+    "united states" to ("🇺🇸" to "Egyesült Államok"),
+    "canada" to ("🇨🇦" to "Kanada"),
+    "brazil" to ("🇧🇷" to "Brazília"),
+    "argentina" to ("🇦🇷" to "Argentína"),
+    "mexico" to ("🇲🇽" to "Mexikó"),
+    "japan" to ("🇯🇵" to "Japán"),
+    "south korea" to ("🇰🇷" to "Dél-Korea"),
+    "korea republic" to ("🇰🇷" to "Dél-Korea"),
+    "china" to ("🇨🇳" to "Kína"),
+    "australia" to ("🇦🇺" to "Ausztrália"),
+    "saudi arabia" to ("🇸🇦" to "Szaúd-Arábia"),
+    "qatar" to ("🇶🇦" to "Katar"),
+    "united arab emirates" to ("🇦🇪" to "Egyesült Arab Emírségek"),
+    "uae" to ("🇦🇪" to "Egyesült Arab Emírségek"),
+    "morocco" to ("🇲🇦" to "Marokkó"),
+    "egypt" to ("🇪🇬" to "Egyiptom"),
+    "south africa" to ("🇿🇦" to "Dél-Afrika"),
+    "nigeria" to ("🇳🇬" to "Nigéria"),
+    "senegal" to ("🇸🇳" to "Szenegál"),
+    "international" to ("🌍" to "Nemzetközi"),
+    "africa" to ("🌍" to "Afrika"),
+    "albania" to ("🇦🇱" to "Albánia"),
+    "algeria" to ("🇩🇿" to "Algéria"),
+    "andorra" to ("🇦🇩" to "Andorra"),
+    "angola" to ("🇦🇴" to "Angola"),
+    "antigua and barbuda" to ("🇦🇬" to "Antigua és Barbuda"),
+    "antigua_and_barbuda" to ("🇦🇬" to "Antigua és Barbuda"),
+    "armenia" to ("🇦🇲" to "Örményország"),
+    "azerbaijan" to ("🇦🇿" to "Azerbajdzsán"),
+    "bahrain" to ("🇧🇭" to "Bahrein"),
+    "bangladesh" to ("🇧🇩" to "Banglades"),
+    "belarus" to ("🇧🇾" to "Fehéroroszország"),
+    "bolivia" to ("🇧🇴" to "Bolívia"),
+    "bosnia and herzegovina" to ("🇧🇦" to "Bosznia-Hercegovina"),
+    "bosnia" to ("🇧🇦" to "Bosznia-Hercegovina"),
+    "bulgaria" to ("🇧🇬" to "Bulgária"),
+    "cameroon" to ("🇨🇲" to "Kamerun"),
+    "chile" to ("🇨🇱" to "Chile"),
+    "colombia" to ("🇨🇴" to "Kolumbia"),
+    "costa rica" to ("🇨🇷" to "Costa Rica"),
+    "cyprus" to ("🇨🇾" to "Ciprus"),
+    "ecuador" to ("🇪🇨" to "Ecuador"),
+    "estonia" to ("🇪🇪" to "Észtország"),
+    "ethiopia" to ("🇪🇹" to "Etiópia"),
+    "georgia" to ("🇬🇪" to "Grúzia"),
+    "ghana" to ("🇬🇭" to "Ghána"),
+    "iceland" to ("🇮🇸" to "Izland"),
+    "india" to ("🇮🇳" to "India"),
+    "indonesia" to ("🇮🇩" to "Indonézia"),
+    "iran" to ("🇮🇷" to "Irán"),
+    "iraq" to ("🇮🇶" to "Irak"),
+    "israel" to ("🇮🇱" to "Izrael"),
+    "ivory coast" to ("🇨🇮" to "Elefántcsontpart"),
+    "cote d'ivoire" to ("🇨🇮" to "Elefántcsontpart"),
+    "jamaica" to ("🇯🇲" to "Jamaica"),
+    "jordan" to ("🇯🇴" to "Jordánia"),
+    "kazakhstan" to ("🇰🇿" to "Kazahsztán"),
+    "kenya" to ("🇰🇪" to "Kenya"),
+    "kosovo" to ("🇽🇰" to "Koszovó"),
+    "kuwait" to ("🇰🇼" to "Kuvait"),
+    "latvia" to ("🇱🇻" to "Lettország"),
+    "lebanon" to ("🇱🇧" to "Libanon"),
+    "lithuania" to ("🇱🇹" to "Litvánia"),
+    "luxembourg" to ("🇱🇺" to "Luxemburg"),
+    "malaysia" to ("🇲🇾" to "Malajzia"),
+    "mali" to ("🇲🇱" to "Mali"),
+    "malta" to ("🇲🇹" to "Málta"),
+    "moldova" to ("🇲🇩" to "Moldova"),
+    "montenegro" to ("🇲🇪" to "Montenegró"),
+    "north macedonia" to ("🇲🇰" to "Észak-Macedónia"),
+    "macedonia" to ("🇲🇰" to "Észak-Macedónia"),
+    "oman" to ("🇴🇲" to "Omán"),
+    "paraguay" to ("🇵🇾" to "Paraguay"),
+    "peru" to ("🇵🇪" to "Peru"),
+    "philippines" to ("🇵🇭" to "Fülöp-szigetek"),
+    "slovenia" to ("🇸🇮" to "Szlovénia"),
+    "tunisia" to ("🇹🇳" to "Tunézia"),
+    "uganda" to ("🇺🇬" to "Uganda"),
+    "uruguay" to ("🇺🇾" to "Uruguay"),
+    "uzbekistan" to ("🇺🇿" to "Üzbegisztán"),
+    "venezuela" to ("🇻🇪" to "Venezuela"),
+    "vietnam" to ("🇻🇳" to "Vietnám"),
+    "zambia" to ("🇿🇲" to "Zambia"),
+    "zimbabwe" to ("🇿🇼" to "Zimbabwe")
+)
+
 private fun countryFlag(country: String): String {
-    return when (normalizeName(country)) {
-        "england", "united kingdom", "uk" -> "🏴"
-        "scotland" -> "🏴"
-        "wales" -> "🏴"
-        "northern ireland" -> "🇬🇧"
-        "hungary" -> "🇭🇺"
-        "germany" -> "🇩🇪"
-        "spain" -> "🇪🇸"
-        "italy" -> "🇮🇹"
-        "france" -> "🇫🇷"
-        "portugal" -> "🇵🇹"
-        "netherlands", "holland" -> "🇳🇱"
-        "belgium" -> "🇧🇪"
-        "turkey", "turkiye" -> "🇹🇷"
-        "greece" -> "🇬🇷"
-        "austria" -> "🇦🇹"
-        "switzerland" -> "🇨🇭"
-        "poland" -> "🇵🇱"
-        "czech republic", "czechia" -> "🇨🇿"
-        "slovakia" -> "🇸🇰"
-        "romania" -> "🇷🇴"
-        "croatia" -> "🇭🇷"
-        "serbia" -> "🇷🇸"
-        "ukraine" -> "🇺🇦"
-        "russia" -> "🇷🇺"
-        "denmark" -> "🇩🇰"
-        "sweden" -> "🇸🇪"
-        "norway" -> "🇳🇴"
-        "finland" -> "🇫🇮"
-        "ireland" -> "🇮🇪"
-        "usa", "united states" -> "🇺🇸"
-        "canada" -> "🇨🇦"
-        "brazil" -> "🇧🇷"
-        "argentina" -> "🇦🇷"
-        "mexico" -> "🇲🇽"
-        "japan" -> "🇯🇵"
-        "south korea", "korea republic" -> "🇰🇷"
-        "china" -> "🇨🇳"
-        "australia" -> "🇦🇺"
-        "saudi arabia" -> "🇸🇦"
-        "qatar" -> "🇶🇦"
-        "united arab emirates", "uae" -> "🇦🇪"
-        "morocco" -> "🇲🇦"
-        "egypt" -> "🇪🇬"
-        "south africa" -> "🇿🇦"
-        "nigeria" -> "🇳🇬"
-        "senegal" -> "🇸🇳"
-        "international" -> "🌍"
-        else -> "🌍"
-    }
+    val key = normalizeName(country)
+    return countryData[key]?.first ?: "🌍"
 }
 
 private fun countryHungarian(country: String): String {
-    return when (normalizeName(country)) {
-        "england" -> "Anglia"
-        "scotland" -> "Skócia"
-        "wales" -> "Wales"
-        "northern ireland" -> "Észak-Írország"
-        "united kingdom", "uk" -> "Egyesült Királyság"
-        "hungary" -> "Magyarország"
-        "germany" -> "Németország"
-        "spain" -> "Spanyolország"
-        "italy" -> "Olaszország"
-        "france" -> "Franciaország"
-        "portugal" -> "Portugália"
-        "netherlands", "holland" -> "Hollandia"
-        "belgium" -> "Belgium"
-        "turkey", "turkiye" -> "Törökország"
-        "greece" -> "Görögország"
-        "austria" -> "Ausztria"
-        "switzerland" -> "Svájc"
-        "poland" -> "Lengyelország"
-        "czech republic", "czechia" -> "Csehország"
-        "slovakia" -> "Szlovákia"
-        "romania" -> "Románia"
-        "croatia" -> "Horvátország"
-        "serbia" -> "Szerbia"
-        "ukraine" -> "Ukrajna"
-        "russia" -> "Oroszország"
-        "denmark" -> "Dánia"
-        "sweden" -> "Svédország"
-        "norway" -> "Norvégia"
-        "finland" -> "Finnország"
-        "ireland" -> "Írország"
-        "usa", "united states" -> "Egyesült Államok"
-        "canada" -> "Kanada"
-        "brazil" -> "Brazília"
-        "argentina" -> "Argentína"
-        "mexico" -> "Mexikó"
-        "japan" -> "Japán"
-        "south korea", "korea republic" -> "Dél-Korea"
-        "china" -> "Kína"
-        "australia" -> "Ausztrália"
-        "saudi arabia" -> "Szaúd-Arábia"
-        "qatar" -> "Katar"
-        "united arab emirates", "uae" -> "Egyesült Arab Emírségek"
-        "morocco" -> "Marokkó"
-        "egypt" -> "Egyiptom"
-        "south africa" -> "Dél-Afrika"
-        "nigeria" -> "Nigéria"
-        "senegal" -> "Szenegál"
-        "international" -> "Nemzetközi"
-        else -> country
-    }
+    val key = normalizeName(country)
+    return countryData[key]?.second ?: country.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
 }
 
 private fun leagueHungarian(league: String): String {
-    return when (normalizeName(league)) {
+    var cleaned = league.trim()
+    // Remove country prefix like "England: " or "Africa: "
+    val colonIndex = cleaned.indexOf(':')
+    if (colonIndex > 0 && colonIndex < 30) {
+        cleaned = cleaned.substring(colonIndex + 1).trim()
+    }
+
+    val key = normalizeName(cleaned)
+    return when (key) {
         "premier league" -> "Premier League"
         "championship" -> "Championship"
+        "league one" -> "League One"
+        "league two" -> "League Two"
+        "national league" -> "National League"
         "fa cup" -> "Angol FA-kupa"
         "efl cup", "carabao cup" -> "Angol Ligakupa"
         "la liga", "laliga" -> "La Liga"
-        "segunda division" -> "Spanyol másodosztály"
+        "segunda division", "segunda división" -> "Spanyol másodosztály"
         "copa del rey" -> "Spanyol Király-kupa"
         "serie a" -> "Serie A"
         "serie b" -> "Serie B"
@@ -699,10 +735,9 @@ private fun leagueHungarian(league: String): String {
         "ligue 2" -> "Ligue 2"
         "coupe de france" -> "Francia Kupa"
         "eredivisie" -> "Eredivisie"
-        "primeira liga" -> "Portugál Liga"
-        "liga portugal" -> "Portugál Liga"
+        "primeira liga", "liga portugal" -> "Portugál Liga"
         "super lig" -> "Török Szuperliga"
-        "champions league", "uefa champions league" -> "Bajnokok Ligája"
+        "champions league", "uefa champions league", "caf champions league" -> "Bajnokok Ligája"
         "europa league", "uefa europa league" -> "Európa-liga"
         "conference league", "uefa conference league" -> "Konferencia-liga"
         "uefa nations league" -> "Nemzetek Ligája"
@@ -710,7 +745,12 @@ private fun leagueHungarian(league: String): String {
         "european championship", "euro" -> "Európa-bajnokság"
         "mls" -> "Amerikai Liga (MLS)"
         "nb i", "otp bank liga" -> "Fizz Liga"
-        else -> league
+        "a-league" -> "A-League"
+        "jupiler pro league" -> "Jupiler Pro League"
+        "challenger pro league" -> "Challenger Pro League"
+        "vysshaya liga" -> "Felső Liga"
+        "premier league 2" -> "Premier League 2"
+        else -> cleaned
     }
 }
 
@@ -1289,8 +1329,10 @@ fun MatchStatsDetailScreen(
                             val teamLabel =
                                 if (ev.team.equals("home", true)) {
                                     "Hazai"
-                                } else {
+                                } else if (ev.team.equals("away", true)) {
                                     "Vendég"
+                                } else {
+                                    ev.team.ifBlank { "-" }
                                 }
 
                             val minText = ev.minute +
@@ -1298,30 +1340,50 @@ fun MatchStatsDetailScreen(
                                     ?.takeIf { it.isNotBlank() }
                                     ?.let { "+$it" } ?: "")
 
+                            val typeLower = ev.type.lowercase(Locale.ROOT)
                             val (icon, color) = when {
-                                ev.type.contains("goal", true) ->
+                                typeLower.contains("goal") || typeLower == "g" ->
                                     "⚽" to AccentGreen
-
-                                ev.type.contains("yellow", true) ->
+                                typeLower.contains("yellow") || typeLower == "yc" ->
                                     "🟨" to AccentGold
-
-                                ev.type.contains("red", true) ->
+                                typeLower.contains("red") || typeLower == "rc" ->
                                     "🟥" to Color(0xFFFF5252)
-
+                                typeLower.contains("subst") || typeLower.contains("sub") ->
+                                    "🔄" to AccentCyan
+                                typeLower.contains("pen") ->
+                                    "🎯" to AccentGreen
                                 else -> "•" to appMuted()
                             }
 
+                            val playerText = ev.player?.takeIf { it.isNotBlank() } ?: ""
                             val assist = ev.assistPlayer
                                 ?.takeIf { it.isNotBlank() }
                                 ?.let { " (gólpassz: $it)" } ?: ""
-
                             val score = ev.result
                                 ?.takeIf { it.isNotBlank() }
-                                ?.let { " $it" } ?: ""
+                                ?.let { " [$it]" } ?: ""
+
+                            val typeLabel = when {
+                                typeLower.contains("yellow") -> "Sárga lap"
+                                typeLower.contains("red") -> "Piros lap"
+                                typeLower.contains("subst") || typeLower.contains("sub") -> "Csere"
+                                typeLower.contains("goal") -> "Gól"
+                                typeLower.isNotBlank() && playerText.isBlank() -> typeLower.replaceFirstChar { it.titlecase() }
+                                else -> ""
+                            }
+
+                            val display = buildString {
+                                append("$icon $minText' [$teamLabel]")
+                                if (playerText.isNotBlank()) append(" $playerText")
+                                if (typeLabel.isNotBlank() && !playerText.contains(typeLabel, true)) append(" ($typeLabel)")
+                                append(assist)
+                                append(score)
+                            }
 
                             Text(
-                                "$icon $minText' [$teamLabel] ${ev.player ?: ""}$assist$score",
-                                color = color
+                                display,
+                                color = color,
+                                style = MaterialTheme.typography.bodyMedium
                             )
                         }
                     }
