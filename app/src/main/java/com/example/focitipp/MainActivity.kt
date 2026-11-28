@@ -768,8 +768,9 @@ fun FlashscoreStyleMatchesScreen(
     }
 
     val leagueKeys = remember(visibleLeagues) {
-        visibleLeagues.map { (league, _) ->
-            league.id.ifBlank { "${league.country}_${league.name}" }
+        visibleLeagues.mapIndexed { index, (league, _) ->
+            val base = league.id.ifBlank { "${league.country}_${league.name}" }
+            "league_${index}_$base"
         }
     }
 
@@ -903,13 +904,13 @@ fun FlashscoreStyleMatchesScreen(
                 contentPadding = PaddingValues(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                visibleLeagues.forEach { (league, matches) ->
-                    val key = league.id.ifBlank {
-                        "${league.country}_${league.name}"
+                visibleLeagues.forEachIndexed { index, (league, matches) ->
+                    val key = leagueKeys.getOrElse(index) {
+                        "league_${index}_${league.id.ifBlank { "${league.country}_${league.name}" }}"
                     }
                     val expanded = key in expandedLeagues
 
-                    item(key = "league_$key") {
+                    item(key = key) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -969,8 +970,8 @@ fun FlashscoreStyleMatchesScreen(
                     if (expanded) {
                         itemsIndexed(
                             items = matches,
-                            key = { index, match ->
-                                "match_${key}_${match.mainId.ifBlank { index.toString() }}"
+                            key = { matchIndex, match ->
+                                "${key}_match_${match.mainId.ifBlank { matchIndex.toString() }}_$matchIndex"
                             }
                         ) { _, match ->
                             FlashscoreMatchRow(
