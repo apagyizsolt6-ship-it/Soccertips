@@ -7,7 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -76,7 +76,7 @@ fun SoccertipsApp(api: StatPalApi) {
     var showKeyEditor by remember { mutableStateOf(apiKey.isBlank()) }
 
     var leagues by remember { mutableStateOf<List<LeagueGroup>>(emptyList()) }
-    var oddsMap by remember { mutableStateOf<Map<String, List<OddItem>>>(emptyMap()) }
+    var oddsMap by remember { mutableStateOf>>(emptyMap()) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -100,17 +100,19 @@ fun SoccertipsApp(api: StatPalApi) {
 
                 val map = mutableMapOf<String, List<OddItem>>()
                 fetchedLeagues.take(3).forEach { lg ->
-                    try {
-                        val oddsResp = api.getPrematchOdds(lg.id, keyToUse)
-                        oddsResp.prematchOdds?.league?.match?.forEach { m ->
-                            val market1x2 = m.odds?.find { it.name.equals("1x2", ignoreCase = true) }
-                            val firstBookieOdds = market1x2?.bookmaker?.firstOrNull()?.odd
-                            if (firstBookieOdds != null) {
-                                map[m.mainId] = firstBookieOdds
+                    if (lg.id.isNotBlank()) {
+                        try {
+                            val oddsResp = api.getPrematchOdds(lg.id, keyToUse)
+                            oddsResp.prematchOdds?.league?.match?.forEach { m ->
+                                val market1x2 = m.odds?.find { it.name.equals("1x2", ignoreCase = true) }
+                                val firstBookieOdds = market1x2?.bookmaker?.firstOrNull()?.odd
+                                if (!firstBookieOdds.isNullOrEmpty() && m.mainId.isNotBlank()) {
+                                    map[m.mainId] = firstBookieOdds
+                                }
                             }
+                        } catch (_: Exception) {
+                            // Ha egy ligához nincs szorzó, ne álljon le a többi
                         }
-                    } catch (_: Exception) {
-                        // Ha egy ligához nincs szorzó, ne álljon le a többi
                     }
                 }
                 oddsMap = map
@@ -202,8 +204,9 @@ fun SoccertipsApp(api: StatPalApi) {
                     api = api,
                     currentKey = apiKey,
                     onSaveKey = { newKey ->
-                        ApiKeyStorage.saveApiKey(context, newKey)
-                        apiKey = newKey.trim()
+                        val trimmed = newKey.trim()
+                        ApiKeyStorage.saveApiKey(context, trimmed)
+                        apiKey = trimmed
                         showKeyEditor = false
                         loadMatches(apiKey)
                     }
@@ -354,7 +357,6 @@ fun FlashscoreStyleMatchesScreen(
     onPlaceBet: (String, String, Double) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        // Szűrő sáv (MIND / ÉLŐ + Frissítés)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -384,14 +386,14 @@ fun FlashscoreStyleMatchesScreen(
             contentPadding = PaddingValues(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            leagues.forEach { league ->
+            leagues.forEachIndexed { leagueIdx, league ->
                 val matches = (league.match ?: emptyList()).filter { match ->
                     if (!onlyLive) true
                     else match.status != "FT" && match.status != "NS" && match.status != "PST" && match.status != "CANC"
                 }
 
                 if (matches.isNotEmpty()) {
-                    item(key = "league_${league.id}") {
+                    item(key = "league_${leagueIdx}_${league.id}") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -408,7 +410,10 @@ fun FlashscoreStyleMatchesScreen(
                         }
                     }
 
-                    items(matches, key = { "match_${it.mainId}" }) { match ->
+                    itemsIndexed(
+                        items = matches,
+                        key = { idx, match -> "match_${leagueIdx}_${idx}_${match.mainId}" }
+                    ) { _, match ->
                         FlashscoreMatchRow(
                             match = match,
                             odds = oddsMap[match.mainId],
@@ -458,7 +463,6 @@ fun FlashscoreMatchRow(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Státusz / Idő oszlop (Eredmények.com stílus)
                 Column(
                     modifier = Modifier.width(56.dp),
                     horizontalAlignment = Alignment.Start
@@ -478,7 +482,6 @@ fun FlashscoreMatchRow(
                     }
                 }
 
-                // Csapatnevek + Eredmény
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -518,7 +521,6 @@ fun FlashscoreMatchRow(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Színes 1X2 tippgombok (500 pt tét)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -584,7 +586,7 @@ fun BetsHistoryScreen(bets: List<UserBet>) {
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(bets) { bet ->
+            itemsIndexed(bets, key = { idx, _ -> "bet_$idx" }) { _, bet ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = CardDark),
                     border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f)),
