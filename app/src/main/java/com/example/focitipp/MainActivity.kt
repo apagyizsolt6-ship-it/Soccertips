@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SoccertipsApp(api: StatPalService) {
+fun SoccertipsApp(api: StatPalApi) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -76,7 +76,7 @@ fun SoccertipsApp(api: StatPalService) {
     var showKeyEditor by remember { mutableStateOf(apiKey.isBlank()) }
 
     var leagues by remember { mutableStateOf<List<LeagueGroup>>(emptyList()) }
-    var oddsMap by remember { mutableStateOf>>(emptyMap()) }
+    var oddsMap by remember { mutableStateOf<Map<String, List<OddItem>>>(emptyMap()) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -256,7 +256,7 @@ fun SoccertipsApp(api: StatPalService) {
 
 @Composable
 fun ApiKeySettingsScreen(
-    api: StatPalService,
+    api: StatPalApi,
     currentKey: String,
     onSaveKey: (String) -> Unit
 ) {
