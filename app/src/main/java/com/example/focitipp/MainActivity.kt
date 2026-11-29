@@ -446,6 +446,14 @@ fun SoccertipsApp(
                             color = AccentGreen
                         )
 
+                        Spacer(modifier = Modifier.width(6.dp))
+
+                        Text(
+                            "v1.4",
+                            color = appMuted(),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+
                         Spacer(modifier = Modifier.width(10.dp))
 
                         Surface(
@@ -470,6 +478,14 @@ fun SoccertipsApp(
                         Text(
                             if (isDark) "☀ Világos" else "☾ Sötét",
                             color = AccentGold,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    TextButton(onClick = { showUpdateDialog = true }) {
+                        Text(
+                            "Frissítés",
+                            color = AccentGreen,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -602,6 +618,57 @@ fun SoccertipsApp(
 
                     else -> BetsHistoryScreen(myBets)
                 }
+            }
+
+            if (showUpdateDialog) {
+                AlertDialog(
+                    onDismissRequest = { showUpdateDialog = false },
+                    title = { Text("Frissítés") },
+                    text = {
+                        Column {
+                            Text("Jelenlegi verzió: 1.4 (code 5)")
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("A frissítés letöltéséhez és telepítéséhez nyomd meg a Telepítés gombot.")
+                            updateProgress?.let {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(it, color = AccentCyan)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            scope.launch {
+                                try {
+                                    updateProgress = "Letöltés..."
+                                    val apkFile = withContext(Dispatchers.IO) {
+                                        val url = URL(UpdateChecker.LATEST_APK_URL)
+                                        val connection = url.openConnection()
+                                        connection.connect()
+                                        val file = File(context.cacheDir, "update.apk")
+                                        connection.getInputStream().use { input ->
+                                            file.outputStream().use { output ->
+                                                input.copyTo(output)
+                                            }
+                                        }
+                                        file
+                                    }
+                                    updateProgress = "Telepítés indítása..."
+                                    installApk(context, apkFile)
+                                    showUpdateDialog = false
+                                } catch (e: Exception) {
+                                    updateProgress = "Hiba: ${e.localizedMessage ?: "ismeretlen"}"
+                                }
+                            }
+                        }) {
+                            Text("Telepítés")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showUpdateDialog = false }) {
+                            Text("Mégse")
+                        }
+                    }
+                )
             }
         }
     }
