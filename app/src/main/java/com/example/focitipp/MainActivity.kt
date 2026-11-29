@@ -1,4 +1,3 @@
-
 package com.example.focitipp
 
 import android.content.Context
@@ -34,7 +33,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URL
+import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 
 private val BgDark = Color(0xFF0D151C)
 private val CardDark = Color(0xFF16222D)
@@ -74,6 +75,58 @@ private fun appMuted(): Color =
     if (LocalAppDark.current) TextMuted else MutedLight
 
 /**
+ * StatPal időpont átalakítása.
+ *
+ * A forrás dátumát és időpontját UTC-ként értelmezzük,
+ * majd a Europe/Budapest időzónára alakítjuk.
+ *
+ * A SimpleDateFormat a mérkőzés dátuma alapján
+ * automatikusan kezeli a téli és nyári időszámítást.
+ */
+private fun formatMatchDateTime(
+    date: String,
+    time: String
+): String {
+    if (date.isBlank() || time.isBlank()) {
+        return listOf(date, time)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+    }
+
+    return try {
+        val inputFormat = SimpleDateFormat(
+            "dd.MM.yyyy HH:mm",
+            Locale.ROOT
+        ).apply {
+            isLenient = false
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+
+        val outputFormat = SimpleDateFormat(
+            "dd.MM.yyyy HH:mm",
+            Locale.forLanguageTag("hu-HU")
+        ).apply {
+            timeZone = TimeZone.getTimeZone("Europe/Budapest")
+        }
+
+        val parsedDate = inputFormat.parse("$date $time")
+            ?: return "$date $time"
+
+        outputFormat.format(parsedDate)
+    } catch (_: Exception) {
+        "$date $time"
+    }
+}
+
+private fun formatMatchTime(
+    date: String,
+    time: String
+): String {
+    return formatMatchDateTime(date, time)
+        .substringAfterLast(" ")
+}
+
+/**
  * Egységes mérkőzésstátusz-besorolás.
  *
  * Fontos: az ismeretlen státusz nem számít élőnek.
@@ -101,7 +154,6 @@ private fun normalizeMatchStatus(status: String?): String {
 
 private fun classifyMatchStatus(status: String?): MatchStatusType {
     return when (normalizeMatchStatus(status)) {
-        // Ténylegesen zajló mérkőzések.
         "LIVE",
         "INPLAY",
         "IN_PLAY",
@@ -116,7 +168,6 @@ private fun classifyMatchStatus(status: String?): MatchStatusType {
         "EXTRA_TIME",
         "PENALTY_SHOOTOUT" -> MatchStatusType.LIVE
 
-        // Befejezett mérkőzések.
         "FT",
         "AET",
         "PENS",
@@ -126,7 +177,6 @@ private fun classifyMatchStatus(status: String?): MatchStatusType {
         "AFTER_EXTRA_TIME",
         "AFTER_PENALTIES" -> MatchStatusType.FINISHED
 
-        // Még el sem kezdődött mérkőzések.
         "",
         "NS",
         "TBD",
@@ -135,34 +185,27 @@ private fun classifyMatchStatus(status: String?): MatchStatusType {
         "NOTSTARTED",
         "UPCOMING" -> MatchStatusType.NOT_STARTED
 
-        // Elhalasztott mérkőzések.
         "PST",
         "POSTPONED",
         "DELAYED" -> MatchStatusType.POSTPONED
 
-        // Törölt mérkőzések.
         "CANC",
         "CANCELLED",
         "CANCELED" -> MatchStatusType.CANCELLED
 
-        // Felfüggesztett mérkőzések.
         "SUSP",
         "SUSPENDED" -> MatchStatusType.SUSPENDED
 
-        // Megszakított mérkőzések.
         "INT",
         "INTERRUPTED" -> MatchStatusType.INTERRUPTED
 
-        // Feladott vagy félbeszakadt mérkőzések.
         "ABD",
         "ABANDONED" -> MatchStatusType.ABANDONED
 
-        // Egyéb, nem élő státuszok.
         "AWD",
         "WO",
         "WALKOVER" -> MatchStatusType.FINISHED
 
-        // Ismeretlen státuszt nem tekintünk élőnek.
         else -> MatchStatusType.UNKNOWN
     }
 }
@@ -184,19 +227,12 @@ private fun matchStatusLabel(status: String?): String {
         }
 
         MatchStatusType.NOT_STARTED -> "KEZDÉS"
-
         MatchStatusType.FINISHED -> "VÉGE"
-
         MatchStatusType.POSTPONED -> "HALASZTVA"
-
         MatchStatusType.CANCELLED -> "TÖRÖLVE"
-
         MatchStatusType.SUSPENDED -> "FELFÜGGESZTVE"
-
         MatchStatusType.INTERRUPTED -> "MEGSZAKÍTVA"
-
         MatchStatusType.ABANDONED -> "FÉLBESZAKADT"
-
         MatchStatusType.UNKNOWN -> "NEM ELÉRHETŐ"
     }
 }
@@ -425,7 +461,7 @@ fun SoccertipsApp(
                         selectedMatchForStats = null
                         selectedTab = 1
                     },
-                    label = { Text("Szelvény (${myBets.size})") },
+                    label = { Text("Szelvény (${myBets.size})" },
                     icon = {}
                 )
             }
@@ -701,12 +737,10 @@ fun FlashscoreStyleMatchesScreen(
 ) {
     val offsetOptions = listOf(-2, -1, 0, 1, 2, 3)
 
-    // Ország és bajnokság rendezése magyar ábécé szerint.
     val sortedLeagues = remember(leagues) {
         CountryLeagueLocalization.sortLeagues(leagues)
     }
 
-    // Az élő szűrő kizárólag a közös státuszbesorolásra támaszkodik.
     val visibleLeagues = remember(sortedLeagues, onlyLive) {
         sortedLeagues.mapNotNull { league ->
             val matches = (league.match ?: emptyList()).filter { match ->
@@ -961,7 +995,6 @@ fun FlashscoreMatchRow(
     val statusType = classifyMatchStatus(match.status)
     val isLive = statusType == MatchStatusType.LIVE
     val isNotStarted = statusType == MatchStatusType.NOT_STARTED
-    val isFinished = statusType == MatchStatusType.FINISHED
 
     val statusColor = when (statusType) {
         MatchStatusType.LIVE -> AccentGreen
@@ -975,8 +1008,10 @@ fun FlashscoreMatchRow(
         MatchStatusType.UNKNOWN -> AccentGold
     }
 
+    val localTime = formatMatchTime(match.date, match.time)
+
     val statusText = when (statusType) {
-        MatchStatusType.NOT_STARTED -> match.time.ifBlank {
+        MatchStatusType.NOT_STARTED -> localTime.ifBlank {
             matchStatusLabel(match.status)
         }
 
@@ -1028,7 +1063,7 @@ fun FlashscoreMatchRow(
 
                     if (!isNotStarted && match.time.isNotBlank()) {
                         Text(
-                            match.time,
+                            localTime,
                             color = appMuted(),
                             style = MaterialTheme.typography.labelSmall
                         )
@@ -1248,7 +1283,7 @@ fun MatchStatsDetailScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = "Státusz: ${matchStatusLabel(selected.match.status)} • ${selected.match.date} ${selected.match.time}",
+                        text = "Státusz: ${matchStatusLabel(selected.match.status)} • ${formatMatchDateTime(selected.match.date, selected.match.time)}",
                         color = AccentGreen,
                         style = MaterialTheme.typography.labelLarge
                     )
