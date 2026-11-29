@@ -461,7 +461,7 @@ fun SoccertipsApp(
                         selectedMatchForStats = null
                         selectedTab = 1
                     },
-                    label = { Text("Szelvény (${myBets.size})" },
+                    label = { Text("Szelvény (${myBets.size})") },
                     icon = {}
                 )
             }
