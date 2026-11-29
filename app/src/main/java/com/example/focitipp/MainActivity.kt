@@ -153,7 +153,19 @@ private fun normalizeMatchStatus(status: String?): String {
 }
 
 private fun classifyMatchStatus(status: String?): MatchStatusType {
-    return when (normalizeMatchStatus(status)) {
+    val normalized = normalizeMatchStatus(status)
+
+    // StatPal gyakran a kezdési időt adja vissza statusként (pl. "14:00", "00:10")
+    if (normalized.matches(Regex("""^\d{1,2}:\d{2}$"""))) {
+        return MatchStatusType.NOT_STARTED
+    }
+
+    // Élő perc (pl. "23", "45", "90+2", "45+1")
+    if (normalized.matches(Regex("""^\d{1,3}(\+\d{1,2})?$"""))) {
+        return MatchStatusType.LIVE
+    }
+
+    return when (normalized) {
         "LIVE",
         "INPLAY",
         "IN_PLAY",
@@ -986,6 +998,14 @@ fun FlashscoreStyleMatchesScreen(
     }
 }
 
+
+private fun displayScore(goals: String?, treatAsNotStarted: Boolean): String {
+    if (treatAsNotStarted) return "-"
+    val g = goals?.trim().orEmpty()
+    if (g.isEmpty() || g == "?" || g == "-" || g == "null") return "-"
+    return g
+}
+
 @Composable
 fun FlashscoreMatchRow(
     match: SoccerMatch,
@@ -1022,6 +1042,11 @@ fun FlashscoreMatchRow(
             } else {
                 label
             }
+        }
+
+        MatchStatusType.UNKNOWN -> {
+            // Ha van időpont, inkább azt mutassuk (gyakran nem kezdődött meccs)
+            if (localTime.isNotBlank()) localTime else matchStatusLabel(match.status)
         }
 
         else -> matchStatusLabel(match.status)
@@ -1095,7 +1120,7 @@ fun FlashscoreMatchRow(
                         }
 
                         Text(
-                            text = if (isNotStarted) "-" else match.home.goals,
+                            text = displayScore(match.home.goals, isNotStarted || statusType == MatchStatusType.UNKNOWN),
                             color = if (isLive) AccentGreen else AccentGold,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -1127,7 +1152,7 @@ fun FlashscoreMatchRow(
                         }
 
                         Text(
-                            text = if (isNotStarted) "-" else match.away.goals,
+                            text = displayScore(match.away.goals, isNotStarted || statusType == MatchStatusType.UNKNOWN),
                             color = if (isLive) AccentGreen else AccentGold,
                             fontWeight = FontWeight.ExtraBold
                         )
