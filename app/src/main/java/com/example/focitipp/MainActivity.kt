@@ -355,6 +355,7 @@ fun SoccertipsApp(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     var onlyLive by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var balance by remember { mutableIntStateOf(10000) }
     var myBets by remember { mutableStateOf(emptyList<UserBet>()) }
@@ -396,6 +397,17 @@ fun SoccertipsApp(
     LaunchedEffect(apiKey, dayOffset) {
         if (apiKey.isNotBlank()) {
             loadMatches(apiKey, dayOffset)
+        }
+    }
+
+    // Élő automatikus frissítés (30 mp-enként, ha csak élő van bekapcsolva)
+    LaunchedEffect(onlyLive, apiKey, dayOffset) {
+        if (!onlyLive || apiKey.isBlank()) return@LaunchedEffect
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            if (onlyLive) {
+                loadMatches(apiKey, dayOffset)
+            }
         }
     }
 
@@ -545,12 +557,15 @@ fun SoccertipsApp(
 
                     selectedTab == 0 -> {
                         FlashscoreStyleMatchesScreen(
+                            api = api,
                             apiKey = apiKey,
                             dayOffset = dayOffset,
                             onSelectOffset = { dayOffset = it },
                             leagues = leagues,
                             onlyLive = onlyLive,
                             onToggleLive = { onlyLive = it },
+                            searchQuery = searchQuery,
+                            onSearchChange = { searchQuery = it },
                             onRefresh = { loadMatches(apiKey, dayOffset) },
                             onOpenStats = { league, match ->
                                 selectedMatchForStats = SelectedMatchContext(
@@ -558,6 +573,10 @@ fun SoccertipsApp(
                                     league.name,
                                     match
                                 )
+                            },
+                            onAddBet = { matchName, pick, odd, stake ->
+                                myBets = myBets + UserBet(matchName, pick, odd, stake)
+                                balance -= stake
                             }
                         )
                     }
@@ -738,14 +757,18 @@ fun ApiKeySettingsScreen(
 
 @Composable
 fun FlashscoreStyleMatchesScreen(
+    api: StatPalApi,
     apiKey: String,
     dayOffset: Int,
     onSelectOffset: (Int) -> Unit,
     leagues: List<LeagueGroup>,
     onlyLive: Boolean,
     onToggleLive: (Boolean) -> Unit,
+    searchQuery: String,
+    onSearchChange: (String) -> Unit,
     onRefresh: () -> Unit,
-    onOpenStats: (LeagueGroup, SoccerMatch) -> Unit
+    onOpenStats: (LeagueGroup, SoccerMatch) -> Unit,
+    onAddBet: (String, String, Double, Int) -> Unit
 ) {
     val offsetOptions = listOf(-2, -1, 0, 1, 2, 3)
 
@@ -753,10 +776,17 @@ fun FlashscoreStyleMatchesScreen(
         CountryLeagueLocalization.sortLeagues(leagues)
     }
 
-    val visibleLeagues = remember(sortedLeagues, onlyLive) {
+    val visibleLeagues = remember(sortedLeagues, onlyLive, searchQuery) {
+        val q = searchQuery.trim().lowercase()
         sortedLeagues.mapNotNull { league ->
             val matches = (league.match ?: emptyList()).filter { match ->
-                !onlyLive || isLiveMatch(match.status)
+                val liveOk = !onlyLive || isLiveMatch(match.status)
+                val searchOk = q.isEmpty() ||
+                    match.home.name.lowercase().contains(q) ||
+                    match.away.name.lowercase().contains(q) ||
+                    league.name.lowercase().contains(q) ||
+                    league.country.lowercase().contains(q)
+                liveOk && searchOk
             }
 
             if (matches.isNotEmpty()) league to matches else null
@@ -821,6 +851,24 @@ fun FlashscoreStyleMatchesScreen(
                 )
             }
         }
+
+        // Keresőmező
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onSearchChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            placeholder = { Text("Keresés csapatra vagy ligára...") },
+            singleLine = true,
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = AccentGreen,
+                unfocusedBorderColor = appMuted().copy(alpha = 0.5f),
+                focusedTextColor = appText(),
+                unfocusedTextColor = appText(),
+                cursorColor = AccentGreen
+            )
+        )
 
         Row(
             modifier = Modifier
@@ -888,10 +936,10 @@ fun FlashscoreStyleMatchesScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    if (onlyLive) {
-                        "Jelenleg nincs élő mérkőzés."
-                    } else {
-                        "Nincs megjeleníthető mérkőzés erre a napra."
+                    when {
+                        searchQuery.isNotBlank() -> "Nincs találat a keresésre."
+                        onlyLive -> "Jelenleg nincs élő mérkőzés."
+                        else -> "Nincs megjeleníthető mérkőzés erre a napra."
                     },
                     color = appMuted(),
                     textAlign = TextAlign.Center
@@ -985,10 +1033,13 @@ fun FlashscoreStyleMatchesScreen(
                         ) { _, match ->
                             FlashscoreMatchRow(
                                 match = match,
+                                league = league,
+                                api = api,
                                 apiKey = apiKey,
                                 onOpenStats = {
                                     onOpenStats(league, match)
-                                }
+                                },
+                                onAddBet = onAddBet
                             )
                         }
                     }
@@ -1009,9 +1060,18 @@ private fun displayScore(goals: String?, treatAsNotStarted: Boolean): String {
 @Composable
 fun FlashscoreMatchRow(
     match: SoccerMatch,
+    league: LeagueGroup,
+    api: StatPalApi,
     apiKey: String,
-    onOpenStats: () -> Unit
+    onOpenStats: () -> Unit,
+    onAddBet: (String, String, Double, Int) -> Unit
 ) {
+    var showBetDialog by remember { mutableStateOf(false) }
+    var oddsLoading by remember { mutableStateOf(false) }
+    var homeOdd by remember { mutableStateOf<Double?>(null) }
+    var drawOdd by remember { mutableStateOf<Double?>(null) }
+    var awayOdd by remember { mutableStateOf<Double?>(null) }
+
     val statusType = classifyMatchStatus(match.status)
     val isLive = statusType == MatchStatusType.LIVE
     val isNotStarted = statusType == MatchStatusType.NOT_STARTED
@@ -1159,8 +1219,134 @@ fun FlashscoreMatchRow(
                     }
                 }
             }
+
+            // Tipp gomb
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = { showBetDialog = true },
+                modifier = Modifier.align(Alignment.End),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentGreen.copy(alpha = 0.9f)),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+            ) {
+                Text("Tipp", color = Color(0xFF062112), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+            }
         }
     }
+
+    if (showBetDialog) {
+        BetDialog(
+            match = match,
+            league = league,
+            api = api,
+            apiKey = apiKey,
+            onDismiss = { showBetDialog = false },
+            onConfirm = { pick, odd, stake ->
+                onAddBet("${match.home.name} - ${match.away.name}", pick, odd, stake)
+                showBetDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun BetDialog(
+    match: SoccerMatch,
+    league: LeagueGroup,
+    api: StatPalApi,
+    apiKey: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String, Double, Int) -> Unit
+) {
+    var stake by remember { mutableStateOf("100") }
+    var selectedPick by remember { mutableStateOf<String?>(null) }
+    var homeOdd by remember { mutableStateOf<Double?>(null) }
+    var drawOdd by remember { mutableStateOf<Double?>(null) }
+    var awayOdd by remember { mutableStateOf<Double?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(match.mainId) {
+        try {
+            val resp = api.getPrematchOdds(league.id, apiKey)
+            val oddsMatch = resp.prematchOdds?.league?.match
+                ?.find { it.mainId == match.mainId }
+            val market = oddsMatch?.odds?.find { it.name.contains("1X2", ignoreCase = true) || it.name.contains("Match Winner", ignoreCase = true) }
+            val bookmaker = market?.bookmaker?.firstOrNull()
+            bookmaker?.odd?.forEach { item ->
+                val v = item.value.toDoubleOrNull()
+                when (item.name.uppercase()) {
+                    "1", "HOME" -> homeOdd = v
+                    "X", "DRAW" -> drawOdd = v
+                    "2", "AWAY" -> awayOdd = v
+                }
+            }
+        } catch (e: Exception) {
+            error = "Odds betöltése sikertelen"
+        } finally {
+            loading = false
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${match.home.name} - ${match.away.name}") },
+        text = {
+            Column {
+                if (loading) {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                } else if (error != null) {
+                    Text(error!!, color = Color.Red)
+                } else {
+                    Text("Válassz tippet:", fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "1" to homeOdd,
+                            "X" to drawOdd,
+                            "2" to awayOdd
+                        ).forEach { (label, odd) ->
+                            if (odd != null) {
+                                FilterChip(
+                                    selected = selectedPick == label,
+                                    onClick = { selectedPick = label },
+                                    label = { Text("$label  ${String.format("%.2f", odd)}") }
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = stake,
+                        onValueChange = { stake = it.filter { c -> c.isDigit() } },
+                        label = { Text("Tét (pt)") },
+                        singleLine = true
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            val stakeInt = stake.toIntOrNull() ?: 0
+            val odd = when (selectedPick) {
+                "1" -> homeOdd
+                "X" -> drawOdd
+                "2" -> awayOdd
+                else -> null
+            }
+            TextButton(
+                onClick = {
+                    if (selectedPick != null && odd != null && stakeInt > 0) {
+                        onConfirm(selectedPick!!, odd, stakeInt)
+                    }
+                },
+                enabled = selectedPick != null && odd != null && stakeInt > 0
+            ) {
+                Text("Hozzáadás")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Mégse") }
+        }
+    )
 }
 
 @Composable
