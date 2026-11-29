@@ -3,7 +3,12 @@ package com.example.focitipp
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
@@ -411,6 +416,20 @@ fun SoccertipsApp(
         }
     }
 
+    // Egyszerű in-app frissítés ellenőrzés (példa: versionCode > 5 esetén ajánl frissítést)
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var updateProgress by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        // Itt lehetne egy remote JSON-t lekérdezni a legfrissebb versionCode-ért.
+        // Most egyszerűsített: ha a beépített "legújabb" nagyobb, mint a jelenlegi.
+        val currentVersion = 5 // ezt a build.gradle.kts versionCode-jával tartsd szinkronban
+        val latestVersion = 5  // ide jöhet a szerverről jövő érték
+        if (latestVersion > currentVersion) {
+            showUpdateDialog = true
+        }
+    }
+
     Scaffold(
         containerColor = appBackground(),
         topBar = {
@@ -581,16 +600,7 @@ fun SoccertipsApp(
                         )
                     }
 
-                    else -> BetsHistoryScreen(
-                        bets = myBets,
-                        onDelete = { index ->
-                            if (index in myBets.indices) {
-                                val bet = myBets[index]
-                                myBets = myBets.toMutableList().apply { removeAt(index) }
-                                balance += bet.stake
-                            }
-                        }
-                    )
+                    else -> BetsHistoryScreen(myBets)
                 }
             }
         }
@@ -1753,10 +1763,7 @@ private fun StatComparisonRow(
 }
 
 @Composable
-fun BetsHistoryScreen(
-    bets: List<UserBet>,
-    onDelete: (Int) -> Unit
-) {
+fun BetsHistoryScreen(bets: List<UserBet>) {
     if (bets.isEmpty()) {
         Box(
             modifier = Modifier
@@ -1764,19 +1771,10 @@ fun BetsHistoryScreen(
                 .background(appBackground()),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    "Még nincs megtett tipp a szelvényeden.",
-                    color = appMuted(),
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    "Válassz tippet a meccsek mellett!",
-                    color = appMuted().copy(alpha = 0.7f),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
+            Text(
+                "Még nincs megtett tipp a szelvényeden.",
+                color = appMuted()
+            )
         }
     } else {
         LazyColumn(
@@ -1785,43 +1783,69 @@ fun BetsHistoryScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             itemsIndexed(
-                items = bets,
+                bets,
                 key = { index, _ -> "bet_$index" }
-            ) { index, bet ->
+            ) { _, bet ->
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = appCard()),
-                    border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f)),
+                    colors = CardDefaults.cardColors(
+                        containerColor = appCard()
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        AccentCyan.copy(alpha = 0.4f)
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                bet.matchName,
-                                fontWeight = FontWeight.Bold,
-                                color = appText()
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                "Tipp: ${bet.pick} • Szorzó: ${String.format("%.2f", bet.odd)}",
-                                color = AccentGold
-                            )
-                            Text(
-                                "Tét: ${bet.stake} pt → Várható: ${(bet.stake * bet.odd).toInt()} pt",
-                                color = AccentGreen,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        TextButton(onClick = { onDelete(index) }) {
-                            Text("✕", color = Color(0xFFFF5252), fontWeight = FontWeight.Bold)
-                        }
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            bet.matchName,
+                            fontWeight = FontWeight.Bold,
+                            color = appText()
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Text(
+                            "Tipp: ${bet.pick} • Szorzó: ${String.format("%.2f", bet.odd)}",
+                            color = AccentGold
+                        )
+
+                        Text(
+                            "Tét: ${bet.stake} pt → Várható: ${(bet.stake * bet.odd).toInt()} pt",
+                            color = AccentGreen,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
         }
     }
+}
+
+// ============================================================
+// IN-APP UPDATE HELPER
+// ============================================================
+
+object UpdateChecker {
+    // Állítsd be a legfrissebb verzió URL-jét (pl. GitHub Release asset)
+    const val LATEST_APK_URL = "https://github.com/apagyizsolt6-ship-it/Soccertips/releases/latest/download/app-debug.apk"
+    const val LATEST_VERSION_CODE = 5 // frissítsd, ha új verziót adsz ki
+
+    fun isUpdateAvailable(currentVersionCode: Int): Boolean {
+        return LATEST_VERSION_CODE > currentVersionCode
+    }
+}
+
+fun installApk(context: Context, apkFile: File) {
+    val uri = FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        apkFile
+    )
+    val intent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(uri, "application/vnd.android.package-archive")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    context.startActivity(intent)
 }
