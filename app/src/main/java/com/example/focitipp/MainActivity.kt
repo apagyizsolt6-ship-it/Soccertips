@@ -1270,18 +1270,29 @@ private fun BetDialog(
             val resp = api.getPrematchOdds(league.id, apiKey)
             val oddsMatch = resp.prematchOdds?.league?.match
                 ?.find { it.mainId == match.mainId }
-            val market = oddsMatch?.odds?.find { it.name.contains("1X2", ignoreCase = true) || it.name.contains("Match Winner", ignoreCase = true) }
+            if (oddsMatch == null) {
+                error = "Nincs odds adat ehhez a meccshez (liga: ${league.id})"
+                return@LaunchedEffect
+            }
+            val market = oddsMatch.odds?.find { 
+                it.name.contains("1X2", ignoreCase = true) || 
+                it.name.contains("Match Winner", ignoreCase = true) ||
+                it.name.contains("Full Time", ignoreCase = true)
+            }
             val bookmaker = market?.bookmaker?.firstOrNull()
             bookmaker?.odd?.forEach { item ->
                 val v = item.value.toDoubleOrNull()
-                when (item.name.uppercase()) {
-                    "1", "HOME" -> homeOdd = v
-                    "X", "DRAW" -> drawOdd = v
-                    "2", "AWAY" -> awayOdd = v
+                when (item.name.trim().uppercase()) {
+                    "1", "HOME", "H" -> homeOdd = v
+                    "X", "DRAW", "D" -> drawOdd = v
+                    "2", "AWAY", "A" -> awayOdd = v
                 }
             }
+            if (homeOdd == null && drawOdd == null && awayOdd == null) {
+                error = "Nem található 1X2 piac"
+            }
         } catch (e: Exception) {
-            error = "Odds betöltése sikertelen"
+            error = "Hiba: ${e.localizedMessage ?: e.javaClass.simpleName}"
         } finally {
             loading = false
         }
@@ -1296,6 +1307,32 @@ private fun BetDialog(
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
                 } else if (error != null) {
                     Text(error!!, color = Color.Red)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Add meg kézzel az oddst:", style = MaterialTheme.typography.labelSmall)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedTextField(
+                            value = homeOdd?.toString() ?: "",
+                            onValueChange = { homeOdd = it.toDoubleOrNull() },
+                            label = { Text("1") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = drawOdd?.toString() ?: "",
+                            onValueChange = { drawOdd = it.toDoubleOrNull() },
+                            label = { Text("X") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = awayOdd?.toString() ?: "",
+                            onValueChange = { awayOdd = it.toDoubleOrNull() },
+                            label = { Text("2") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true
+                        )
+                    }
                 } else {
                     Text("Válassz tippet:", fontWeight = FontWeight.Bold)
                     Spacer(modifier = Modifier.height(8.dp))
