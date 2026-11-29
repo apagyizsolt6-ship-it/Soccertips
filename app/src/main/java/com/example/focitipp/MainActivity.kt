@@ -581,7 +581,14 @@ fun SoccertipsApp(
                         )
                     }
 
-                    else -> BetsHistoryScreen(myBets)
+                    else -> BetsHistoryScreen(
+                        bets = myBets,
+                        onDelete = { index ->
+                            val bet = myBets[index]
+                            myBets = myBets.toMutableList().apply { removeAt(index) }
+                            balance += bet.stake
+                        }
+                    )
                 }
             }
         }
@@ -1220,10 +1227,20 @@ fun FlashscoreMatchRow(
                 }
             }
 
-            // Tipp gomb
-            Spacer(modifier = Modifier.height(8.dp))
-            Button(
-                onClick = { showBetDialog = true },
+            // Odds preview + Tipp gomb
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "1X2 odds",
+                    color = appMuted(),
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Button(
+                    onClick = { showBetDialog = true },
                 modifier = Modifier.align(Alignment.End),
                 colors = ButtonDefaults.buttonColors(containerColor = AccentGreen.copy(alpha = 0.9f)),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
@@ -1744,7 +1761,10 @@ private fun StatComparisonRow(
 }
 
 @Composable
-fun BetsHistoryScreen(bets: List<UserBet>) {
+fun BetsHistoryScreen(
+    bets: List<UserBet>,
+    onDelete: (Int) -> Unit
+) {
     if (bets.isEmpty()) {
         Box(
             modifier = Modifier
@@ -1752,10 +1772,19 @@ fun BetsHistoryScreen(bets: List<UserBet>) {
                 .background(appBackground()),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                "Még nincs megtett tipp a szelvényeden.",
-                color = appMuted()
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    "Még nincs megtett tipp a szelvényeden.",
+                    color = appMuted(),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "Válassz tippet a meccsek mellett!",
+                    color = appMuted().copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
     } else {
         LazyColumn(
@@ -1766,36 +1795,38 @@ fun BetsHistoryScreen(bets: List<UserBet>) {
             itemsIndexed(
                 bets,
                 key = { index, _ -> "bet_$index" }
-            ) { _, bet ->
+            ) { index, bet ->
                 Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = appCard()
-                    ),
-                    border = BorderStroke(
-                        1.dp,
-                        AccentCyan.copy(alpha = 0.4f)
-                    ),
+                    colors = CardDefaults.cardColors(containerColor = appCard()),
+                    border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            bet.matchName,
-                            fontWeight = FontWeight.Bold,
-                            color = appText()
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Text(
-                            "Tipp: ${bet.pick} • Szorzó: ${String.format("%.2f", bet.odd)}",
-                            color = AccentGold
-                        )
-
-                        Text(
-                            "Tét: ${bet.stake} pt → Várható: ${(bet.stake * bet.odd).toInt()} pt",
-                            color = AccentGreen,
-                            fontWeight = FontWeight.Bold
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                bet.matchName,
+                                fontWeight = FontWeight.Bold,
+                                color = appText()
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                "Tipp: ${bet.pick} • Szorzó: ${String.format("%.2f", bet.odd)}",
+                                color = AccentGold
+                            )
+                            Text(
+                                "Tét: ${bet.stake} pt → Várható: ${(bet.stake * bet.odd).toInt()} pt",
+                                color = AccentGreen,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        IconButton(onClick = { onDelete(index) }) {
+                            Text("✕", color = Color(0xFFFF5252), fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
