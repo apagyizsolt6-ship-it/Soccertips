@@ -584,9 +584,11 @@ fun SoccertipsApp(
                     else -> BetsHistoryScreen(
                         bets = myBets,
                         onDelete = { index ->
-                            val bet = myBets[index]
-                            myBets = myBets.toMutableList().apply { removeAt(index) }
-                            balance += bet.stake
+                            if (index in myBets.indices) {
+                                val bet = myBets[index]
+                                myBets = myBets.toMutableList().apply { removeAt(index) }
+                                balance += bet.stake
+                            }
                         }
                     )
                 }
@@ -1227,20 +1229,10 @@ fun FlashscoreMatchRow(
                 }
             }
 
-            // Odds preview + Tipp gomb
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "1X2 odds",
-                    color = appMuted(),
-                    style = MaterialTheme.typography.labelSmall
-                )
-                Button(
-                    onClick = { showBetDialog = true },
+            // Tipp gomb
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = { showBetDialog = true },
                 modifier = Modifier.align(Alignment.End),
                 colors = ButtonDefaults.buttonColors(containerColor = AccentGreen.copy(alpha = 0.9f)),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
@@ -1793,7 +1785,7 @@ fun BetsHistoryScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             itemsIndexed(
-                bets,
+                items = bets,
                 key = { index, _ -> "bet_$index" }
             ) { index, bet ->
                 Card(
@@ -1824,7 +1816,7 @@ fun BetsHistoryScreen(
                                 fontWeight = FontWeight.Bold
                             )
                         }
-                        IconButton(onClick = { onDelete(index) }) {
+                        TextButton(onClick = { onDelete(index) }) {
                             Text("✕", color = Color(0xFFFF5252), fontWeight = FontWeight.Bold)
                         }
                     }
