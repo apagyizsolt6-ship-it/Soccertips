@@ -645,7 +645,7 @@ fun SoccertipsApp(
                     title = { Text("Frissítés") },
                     text = {
                         Column {
-                            Text("Jelenlegi verzió: 1.4 (code 5)")
+                            Text("Jelenlegi verzió: 1.5 (code 6)")
                             Spacer(modifier = Modifier.height(8.dp))
                             Text("A frissítés letöltéséhez és telepítéséhez nyomd meg a Telepítés gombot.")
                             updateProgress?.let {
@@ -1189,6 +1189,31 @@ fun FlashscoreMatchRow(
 
     val localTime = formatMatchTime(match.date, match.time)
 
+    LaunchedEffect(match.mainId, league.id, apiKey) {
+        if (apiKey.isBlank() || league.id.isBlank()) return@LaunchedEffect
+        oddsLoading = true
+        try {
+            val resp = api.getPrematchOdds(league.id, apiKey)
+            val oddsMatch = resp.prematchOdds?.league?.match
+                ?.find { it.mainId == match.mainId }
+            val market = oddsMatch?.odds?.find { 
+                it.name.contains("1X2", ignoreCase = true) || 
+                it.name.contains("Match Winner", ignoreCase = true) ||
+                it.name.contains("Full Time", ignoreCase = true)
+            }
+            val bookmaker = market?.bookmaker?.firstOrNull()
+            bookmaker?.odd?.forEach { item ->
+                val v = item.value.toDoubleOrNull()
+                when (item.name.trim().uppercase()) {
+                    "1", "HOME", "H" -> homeOdd = v
+                    "X", "DRAW", "D" -> drawOdd = v
+                    "2", "AWAY", "A" -> awayOdd = v
+                }
+            }
+        } catch (_: Exception) {}
+        oddsLoading = false
+    }
+
     val statusText = when (statusType) {
         MatchStatusType.NOT_STARTED -> localTime.ifBlank {
             matchStatusLabel(match.status)
@@ -1333,6 +1358,36 @@ fun FlashscoreMatchRow(
                             color = if (isLive) AccentGreen else AccentGold,
                             fontWeight = FontWeight.ExtraBold
                         )
+                    }
+                }
+            }
+
+            // Odds megjelenítés
+            if (homeOdd != null || drawOdd != null || awayOdd != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    listOf(
+                        "1" to homeOdd,
+                        "X" to drawOdd,
+                        "2" to awayOdd
+                    ).forEach { (label, odd) ->
+                        if (odd != null) {
+                            Surface(
+                                color = AccentCyan.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    "$label  ${"%.2f".format(odd)}",
+                                    color = AccentCyan,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -1514,11 +1569,15 @@ fun MatchStatsDetailScreen(
     var detail by remember {
         mutableStateOf<MatchStatsDetail?>(null)
     }
+    var homeOdd by remember { mutableStateOf<Double?>(null) }
+    var drawOdd by remember { mutableStateOf<Double?>(null) }
+    var awayOdd by remember { mutableStateOf<Double?>(null) }
 
     LaunchedEffect(selected) {
         try {
             isLoading = true
 
+            // Stats
             val resp = api.getLeagueMatchStats(
                 leagueId = selected.leagueId,
                 date = selected.match.date.takeIf { it.isNotBlank() },
@@ -1541,9 +1600,29 @@ fun MatchStatsDetailScreen(
             }
         } catch (_: Exception) {
             detail = null
-        } finally {
-            isLoading = false
         }
+
+        // Odds
+        try {
+            val oddsResp = api.getPrematchOdds(selected.leagueId, apiKey)
+            val oddsMatch = oddsResp.prematchOdds?.league?.match
+                ?.find { it.mainId == selected.match.mainId }
+            val market = oddsMatch?.odds?.find { 
+                it.name.contains("1X2", ignoreCase = true) || 
+                it.name.contains("Match Winner", ignoreCase = true)
+            }
+            val bookmaker = market?.bookmaker?.firstOrNull()
+            bookmaker?.odd?.forEach { item ->
+                val v = item.value.toDoubleOrNull()
+                when (item.name.trim().uppercase()) {
+                    "1", "HOME", "H" -> homeOdd = v
+                    "X", "DRAW", "D" -> drawOdd = v
+                    "2", "AWAY", "A" -> awayOdd = v
+                }
+            }
+        } catch (_: Exception) {}
+
+        isLoading = false
     }
 
     val matchEvents = selected.match.events?.event ?: emptyList()
@@ -1652,6 +1731,21 @@ fun MatchStatsDetailScreen(
                         color = AccentGreen,
                         style = MaterialTheme.typography.labelLarge
                     )
+
+                    if (homeOdd != null || drawOdd != null || awayOdd != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text("1X2 odds", color = appMuted(), style = MaterialTheme.typography.labelSmall)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("1" to homeOdd, "X" to drawOdd, "2" to awayOdd).forEach { (l, o) ->
+                                if (o != null) {
+                                    Surface(color = AccentCyan.copy(alpha = 0.18f), shape = RoundedCornerShape(8.dp)) {
+                                        Text("$l  ${"%.2f".format(o)}", color = AccentCyan, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1863,6 +1957,9 @@ private fun StatComparisonRow(
 
 @Composable
 fun BetsHistoryScreen(bets: List<UserBet>) {
+    val totalStake = bets.sumOf { it.stake }
+    val totalPotential = bets.sumOf { (it.stake * it.odd).toInt() }
+
     if (bets.isEmpty()) {
         Box(
             modifier = Modifier
@@ -1881,6 +1978,19 @@ fun BetsHistoryScreen(bets: List<UserBet>) {
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = appHeader()),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Összesítés", fontWeight = FontWeight.Bold, color = AccentGreen)
+                        Text("Tétek összesen: $totalStake pt", color = appText())
+                        Text("Potenciális nyeremény: $totalPotential pt", color = AccentGold, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
             itemsIndexed(
                 bets,
                 key = { index, _ -> "bet_$index" }
@@ -1928,7 +2038,7 @@ fun BetsHistoryScreen(bets: List<UserBet>) {
 object UpdateChecker {
     // Állítsd be a legfrissebb verzió URL-jét (pl. GitHub Release asset)
     const val LATEST_APK_URL = "https://github.com/apagyizsolt6-ship-it/Soccertips/releases/latest/download/app-debug.apk"
-    const val LATEST_VERSION_CODE = 5 // frissítsd, ha új verziót adsz ki
+    const val LATEST_VERSION_CODE = 6 // frissítsd, ha új verziót adsz ki
 
     fun isUpdateAvailable(currentVersionCode: Int): Boolean {
         return LATEST_VERSION_CODE > currentVersionCode
