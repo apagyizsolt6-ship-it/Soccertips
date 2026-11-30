@@ -511,28 +511,42 @@ fun SoccertipsApp(
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = appHeader()) {
-                NavigationBarItem(
-                    selected = selectedTab == 0 && !showKeyEditor,
-                    onClick = {
+            Surface(
+                color = AccentGreen,
+                shadowElevation = 8.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = {
                         showKeyEditor = false
                         selectedMatchForStats = null
                         selectedTab = 0
-                    },
-                    label = { Text("Eredmények") },
-                    icon = {}
-                )
-
-                NavigationBarItem(
-                    selected = selectedTab == 1 && !showKeyEditor,
-                    onClick = {
+                    }) {
+                        Text(
+                            "Eredmények",
+                            color = if (selectedTab == 0) Color(0xFF062112) else Color(0xFF062112).copy(alpha = 0.7f),
+                            fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
+                        )
+                    }
+                    TextButton(onClick = {
                         showKeyEditor = false
                         selectedMatchForStats = null
                         selectedTab = 1
-                    },
-                    label = { Text("Szelvény (${myBets.size})") },
-                    icon = {}
-                )
+                    }) {
+                        Text(
+                            "SZELVÉNY (${myBets.size})",
+                            color = if (selectedTab == 1) Color(0xFF062112) else Color(0xFF062112).copy(alpha = 0.7f),
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                }
             }
         }
     ) { padding ->
@@ -2027,7 +2041,7 @@ fun BetsHistoryScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("Szelvény összesítés", fontWeight = FontWeight.Bold, color = AccentGreen, style = MaterialTheme.typography.titleMedium)
+                        Text("SZELVÉNY", fontWeight = FontWeight.ExtraBold, color = AccentGreen, style = MaterialTheme.typography.titleLarge)
                         Spacer(Modifier.height(12.dp))
 
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
