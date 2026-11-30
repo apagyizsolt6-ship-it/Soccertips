@@ -23,7 +23,11 @@ import com.example.focitipp.ui.theme.LocalAppDark
 import com.example.focitipp.ui.theme.appHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 import java.net.URL
+
+private val memoryCache = mutableMapOf<String, Bitmap>()
 
 @Composable
 fun TeamCrestImage(
@@ -31,9 +35,10 @@ fun TeamCrestImage(
     apiKey: String,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val isDark = LocalAppDark.current
     var bitmap by remember(teamId, apiKey) {
-        mutableStateOf<Bitmap?>(null)
+        mutableStateOf(memoryCache[teamId])
     }
 
     LaunchedEffect(teamId, apiKey) {
@@ -41,17 +46,46 @@ fun TeamCrestImage(
             bitmap = null
             return@LaunchedEffect
         }
-        bitmap = withContext(Dispatchers.IO) {
+
+        // Memory cache hit
+        memoryCache[teamId]?.let {
+            bitmap = it
+            return@LaunchedEffect
+        }
+
+        // Disk cache
+        val cacheFile = File(context.cacheDir, "crest_$teamId.png")
+        if (cacheFile.exists()) {
             try {
-                URL(
-                    StatPalService.buildTeamImageUrl(teamId, apiKey)
-                ).openStream().use {
-                    BitmapFactory.decodeStream(it)
+                val cached = BitmapFactory.decodeFile(cacheFile.absolutePath)
+                if (cached != null) {
+                    memoryCache[teamId] = cached
+                    bitmap = cached
+                    return@LaunchedEffect
+                }
+            } catch (_: Exception) {}
+        }
+
+        // Network
+        val loaded = withContext(Dispatchers.IO) {
+            try {
+                URL(StatPalService.buildTeamImageUrl(teamId, apiKey)).openStream().use { stream ->
+                    val bmp = BitmapFactory.decodeStream(stream)
+                    if (bmp != null) {
+                        try {
+                            FileOutputStream(cacheFile).use { out ->
+                                bmp.compress(Bitmap.CompressFormat.PNG, 90, out)
+                            }
+                        } catch (_: Exception) {}
+                        memoryCache[teamId] = bmp
+                    }
+                    bmp
                 }
             } catch (_: Exception) {
                 null
             }
         }
+        bitmap = loaded
     }
 
     if (bitmap != null) {
