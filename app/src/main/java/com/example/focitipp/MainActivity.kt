@@ -2041,6 +2041,7 @@ private fun StatComparisonRow(
 fun BetsHistoryScreen(bets: List<UserBet>) {
     val totalStake = bets.sumOf { it.stake }
     val totalPotential = bets.sumOf { (it.stake * it.odd).toInt() }
+    val context = LocalContext.current
 
     if (bets.isEmpty()) {
         Box(
@@ -2069,6 +2070,28 @@ fun BetsHistoryScreen(bets: List<UserBet>) {
                         Text("Összesítés", fontWeight = FontWeight.Bold, color = AccentGreen)
                         Text("Tétek összesen: $totalStake pt", color = appText())
                         Text("Potenciális nyeremény: $totalPotential pt", color = AccentGold, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        Button(
+                            onClick = {
+                                val text = buildString {
+                                    appendLine("SOCCERTIPS szelvény")
+                                    appendLine("Tétek: $totalStake pt")
+                                    appendLine("Potenciális: $totalPotential pt")
+                                    appendLine()
+                                    bets.forEach { b ->
+                                        appendLine("${b.matchName} → ${b.pick} @ ${"%.2f".format(b.odd)} (${b.stake} pt)")
+                                    }
+                                }
+                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, text)
+                                }
+                                context.startActivity(Intent.createChooser(intent, "Szelvény megosztása"))
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen)
+                        ) {
+                            Text("Megosztás", color = Color(0xFF062112))
+                        }
                     }
                 }
             }
