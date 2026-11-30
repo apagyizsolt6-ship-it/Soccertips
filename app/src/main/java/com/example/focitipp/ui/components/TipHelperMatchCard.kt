@@ -1,0 +1,153 @@
+package com.example.focitipp.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.focitipp.*
+import com.example.focitipp.ui.theme.AccentCyan
+import com.example.focitipp.ui.theme.LocalAppDark
+import com.example.focitipp.ui.theme.appCard
+import com.example.focitipp.ui.theme.appText
+import com.example.focitipp.ui.theme.appMuted
+
+@Composable
+fun TipHelperMatchCard(
+    match: SoccerMatch,
+    league: LeagueGroup,
+    api: StatPalApi,
+    apiKey: String,
+    isSelected: String?,
+    onSelect: (String, Double) -> Unit,
+    onOpenStats: () -> Unit
+) {
+    var homeOdd by remember { mutableStateOf<Double?>(null) }
+    var drawOdd by remember { mutableStateOf<Double?>(null) }
+    var awayOdd by remember { mutableStateOf<Double?>(null) }
+
+    LaunchedEffect(match.mainId, league.id, apiKey) {
+        if (apiKey.isBlank() || league.id.isBlank()) return@LaunchedEffect
+        try {
+            val resp = api.getPrematchOdds(league.id, apiKey)
+            val oddsMatch = resp.prematchOdds?.league?.match
+                ?.find { it.mainId == match.mainId }
+            val market = oddsMatch?.odds?.find { 
+                it.name.contains("1X2", ignoreCase = true) || 
+                it.name.contains("Match Winner", ignoreCase = true) ||
+                it.name.contains("Full Time", ignoreCase = true)
+            }
+            val bookmaker = market?.bookmaker?.firstOrNull()
+            bookmaker?.odd?.forEach { item ->
+                val v = item.value.toDoubleOrNull()
+                when (item.name.trim().uppercase()) {
+                    "1", "HOME", "H" -> homeOdd = v
+                    "X", "DRAW", "D" -> drawOdd = v
+                    "2", "AWAY", "A" -> awayOdd = v
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
+    val isDark = LocalAppDark.current
+    val accent = if (isDark) AccentCyan else Color(0xFF1976D2) // kék világos módban
+    val headerBg = if (isDark) Color(0xFF1E3A5F) else Color(0xFF1565C0)
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clickable { onOpenStats() },
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = appCard()),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.3f))
+    ) {
+        Column {
+            // Fejléc
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(headerBg)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        "${match.home.name} - ${match.away.name}",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        CountryLeagueLocalization.leagueHungarian(league.name, league.country),
+                        color = Color.White.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Text(
+                    formatMatchTime(match.date, match.time),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+
+            // 1X2 szekció
+            Column(Modifier.padding(12.dp)) {
+                Text(
+                    "A mérkőzés győztese",
+                    color = appMuted(),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Labdarúgás",
+                    fontWeight = FontWeight.Bold,
+                    color = appText()
+                )
+                Text(
+                    CountryLeagueLocalization.leagueHungarian(league.name, league.country),
+                    color = appMuted(),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(Modifier.height(8.dp))
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    listOf(
+                        "H" to ("1" to homeOdd),
+                        "D" to ("X" to drawOdd),
+                        "V" to ("2" to awayOdd)
+                    ).forEach { (label, pair) ->
+                        val (pick, odd) = pair
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(label, color = appMuted(), style = MaterialTheme.typography.labelSmall)
+                            Checkbox(
+                                checked = isSelected == pick,
+                                onCheckedChange = {
+                                    if (odd != null) onSelect(pick, odd)
+                                },
+                                colors = CheckboxDefaults.colors(checkedColor = accent)
+                            )
+                            Text(
+                                odd?.let { "%.2f".format(it) } ?: "-",
+                                color = appText(),
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
