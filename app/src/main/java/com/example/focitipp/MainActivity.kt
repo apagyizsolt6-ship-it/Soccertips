@@ -285,6 +285,7 @@ data class UserBet(
 data class SelectedMatchContext(
     val leagueId: String,
     val leagueName: String,
+    val leagueCountry: String = "",
     val match: SoccerMatch
 )
 
@@ -625,6 +626,7 @@ fun SoccertipsApp(
                                 selectedMatchForStats = SelectedMatchContext(
                                     league.id,
                                     league.name,
+                                    league.country,
                                     match
                                 )
                             },
@@ -1076,7 +1078,8 @@ val allExpanded = leagueKeys.isNotEmpty() &&
 
                                 Text(
                                     CountryLeagueLocalization.leagueHungarian(
-                                        league.name
+                                        league.name,
+                                        league.country
                                     ),
                                     color = appText(),
                                     fontWeight = FontWeight.Bold,
@@ -1650,7 +1653,8 @@ fun MatchStatsDetailScreen(
 
                 Text(
                     CountryLeagueLocalization.leagueHungarian(
-                        selected.leagueName
+                        selected.leagueName,
+                        selected.leagueCountry
                     ),
                     color = appMuted(),
                     style = MaterialTheme.typography.labelLarge
