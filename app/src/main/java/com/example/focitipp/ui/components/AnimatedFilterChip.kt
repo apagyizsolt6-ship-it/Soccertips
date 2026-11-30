@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import com.example.focitipp.ui.theme.AccentGreen
+import com.example.focitipp.ui.theme.LocalAppDark
 import com.example.focitipp.ui.theme.appCard
 import com.example.focitipp.ui.theme.appText
 
@@ -18,8 +19,9 @@ fun AnimatedFilterChip(
     onClick: () -> Unit,
     label: String
 ) {
+    val isDark = LocalAppDark.current
     val backgroundColor by animateColorAsState(
-        targetValue = if (selected) AccentGreen else appCard(),
+        targetValue = if (selected) AccentGreen else appCard(isDark),
         animationSpec = tween(durationMillis = 300)
     )
 
@@ -28,7 +30,7 @@ fun AnimatedFilterChip(
         onClick = onClick,
         colors = FilterChipDefaults.filterChipColors(
             containerColor = backgroundColor,
-            labelColor = if (selected) Color.White else appText()
+            labelColor = if (selected) Color.White else appText(isDark)
         ),
         label = { Text(label) }
     )

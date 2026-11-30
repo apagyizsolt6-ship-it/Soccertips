@@ -5,8 +5,10 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,8 +17,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.example.focitipp.api.StatPalService
+import com.example.focitipp.StatPalService
 import com.example.focitipp.ui.theme.AccentCyan
+import com.example.focitipp.ui.theme.LocalAppDark
 import com.example.focitipp.ui.theme.appHeader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -28,6 +31,7 @@ fun TeamCrestImage(
     apiKey: String,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalAppDark.current
     var bitmap by remember(teamId, apiKey) {
         mutableStateOf<Bitmap?>(null)
     }
@@ -58,7 +62,7 @@ fun TeamCrestImage(
             modifier = modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(appHeader())
+                .background(appHeader(isDark))
                 .padding(4.dp)
         )
     } else {
@@ -66,7 +70,7 @@ fun TeamCrestImage(
             modifier = modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(appHeader()),
+                .background(appHeader(isDark)),
             contentAlignment = Alignment.Center
         ) {
             Text(
