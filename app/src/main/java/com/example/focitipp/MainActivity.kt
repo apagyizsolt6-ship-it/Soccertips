@@ -23,6 +23,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.pullrefresh.PullRefreshIndicator
+import androidx.compose.material.pullrefresh.pullRefresh
+import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +46,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 import com.example.focitipp.ui.theme.LocalAppDark
+import com.example.focitipp.ui.components.TeamCrestImage
 
 private val BgDark = Color(0xFF0D151C)
 private val CardDark = Color(0xFF16222D)
@@ -359,6 +364,9 @@ fun SoccertipsApp(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     var onlyLive by remember { mutableStateOf(false) }
+    var onlyFavorites by remember { mutableStateOf(false) }
+    var favoriteTeams by remember { mutableStateOf(FavoritesStorage.getFavoriteTeams(context)) }
+    var favoriteLeagues by remember { mutableStateOf(FavoritesStorage.getFavoriteLeagues(context)) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var balance by remember { mutableIntStateOf(10000) }
@@ -598,6 +606,18 @@ fun SoccertipsApp(
                             leagues = leagues,
                             onlyLive = onlyLive,
                             onToggleLive = { onlyLive = it },
+                            onlyFavorites = onlyFavorites,
+                            onToggleFavorites = { onlyFavorites = it },
+                            favoriteTeams = favoriteTeams,
+                            favoriteLeagues = favoriteLeagues,
+                            onToggleTeamFavorite = { id ->
+                                FavoritesStorage.toggleTeam(context, id)
+                                favoriteTeams = FavoritesStorage.getFavoriteTeams(context)
+                            },
+                            onToggleLeagueFavorite = { id ->
+                                FavoritesStorage.toggleLeague(context, id)
+                                favoriteLeagues = FavoritesStorage.getFavoriteLeagues(context)
+                            },
                             searchQuery = searchQuery,
                             onSearchChange = { searchQuery = it },
                             onRefresh = { loadMatches(apiKey, dayOffset) },
@@ -669,63 +689,6 @@ fun SoccertipsApp(
                     }
                 )
             }
-        }
-    }
-}
-
-@Composable
-fun TeamCrestImage(
-    teamId: String,
-    apiKey: String,
-    modifier: Modifier = Modifier
-) {
-    var bitmap by remember(teamId, apiKey) {
-        mutableStateOf<Bitmap?>(null)
-    }
-
-    LaunchedEffect(teamId, apiKey) {
-        if (teamId.isBlank() || apiKey.isBlank()) {
-            bitmap = null
-            return@LaunchedEffect
-        }
-
-        bitmap = withContext(Dispatchers.IO) {
-            try {
-                URL(
-                    StatPalService.buildTeamImageUrl(teamId, apiKey)
-                ).openStream().use {
-                    BitmapFactory.decodeStream(it)
-                }
-            } catch (_: Exception) {
-                null
-            }
-        }
-    }
-
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap!!.asImageBitmap(),
-            contentDescription = "Csapatlogó",
-            contentScale = ContentScale.Fit,
-            modifier = modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(appHeader())
-                .padding(2.dp)
-        )
-    } else {
-        Box(
-            modifier = modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(appHeader()),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                "⚽",
-                style = MaterialTheme.typography.labelMedium,
-                color = AccentCyan
-            )
         }
     }
 }
@@ -841,6 +804,7 @@ fun ApiKeySettingsScreen(
 }
 
 @Composable
+@OptIn(ExperimentalMaterialApi::class)
 fun FlashscoreStyleMatchesScreen(
     api: StatPalApi,
     apiKey: String,
@@ -849,6 +813,12 @@ fun FlashscoreStyleMatchesScreen(
     leagues: List<LeagueGroup>,
     onlyLive: Boolean,
     onToggleLive: (Boolean) -> Unit,
+    onlyFavorites: Boolean,
+    onToggleFavorites: (Boolean) -> Unit,
+    favoriteTeams: Set<String>,
+    favoriteLeagues: Set<String>,
+    onToggleTeamFavorite: (String) -> Unit,
+    onToggleLeagueFavorite: (String) -> Unit,
     searchQuery: String,
     onSearchChange: (String) -> Unit,
     onRefresh: () -> Unit,
@@ -861,17 +831,21 @@ fun FlashscoreStyleMatchesScreen(
         CountryLeagueLocalization.sortLeagues(leagues)
     }
 
-    val visibleLeagues = remember(sortedLeagues, onlyLive, searchQuery) {
+    val visibleLeagues = remember(sortedLeagues, onlyLive, onlyFavorites, searchQuery, favoriteTeams, favoriteLeagues) {
         val q = searchQuery.trim().lowercase()
         sortedLeagues.mapNotNull { league ->
+            val leagueFav = favoriteLeagues.contains(league.id)
             val matches = (league.match ?: emptyList()).filter { match ->
                 val liveOk = !onlyLive || isLiveMatch(match.status)
+                val favOk = !onlyFavorites || leagueFav ||
+                    favoriteTeams.contains(match.home.id) ||
+                    favoriteTeams.contains(match.away.id)
                 val searchOk = q.isEmpty() ||
                     match.home.name.lowercase().contains(q) ||
                     match.away.name.lowercase().contains(q) ||
                     league.name.lowercase().contains(q) ||
                     league.country.lowercase().contains(q)
-                liveOk && searchOk
+                liveOk && favOk && searchOk
             }
 
             if (matches.isNotEmpty()) league to matches else null
@@ -895,7 +869,12 @@ fun FlashscoreStyleMatchesScreen(
         expandedLeagues = leagueKeys.toSet()
     }
 
-    val allExpanded = leagueKeys.isNotEmpty() &&
+        val pullRefreshState = rememberPullRefreshState(
+        refreshing = false, // parent manages loading
+        onRefresh = onRefresh
+    )
+
+val allExpanded = leagueKeys.isNotEmpty() &&
         leagueKeys.all { it in expandedLeagues }
 
     Column(
@@ -984,6 +963,18 @@ fun FlashscoreStyleMatchesScreen(
                         )
                     }
                 )
+
+                FilterChip(
+                    selected = onlyFavorites,
+                    onClick = { onToggleFavorites(!onlyFavorites) },
+                    label = {
+                        Text(
+                            if (onlyFavorites) "★ KEDVENCEK" else "☆ KEDVENCEK",
+                            color = if (onlyFavorites) AccentGold else appMuted(),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                )
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1024,6 +1015,7 @@ fun FlashscoreStyleMatchesScreen(
                     when {
                         searchQuery.isNotBlank() -> "Nincs találat a keresésre."
                         onlyLive -> "Jelenleg nincs élő mérkőzés."
+                        onlyFavorites -> "Nincs kedvenc csapat vagy liga mérkőzése."
                         else -> "Nincs megjeleníthető mérkőzés erre a napra."
                     },
                     color = appMuted(),
@@ -1031,6 +1023,7 @@ fun FlashscoreStyleMatchesScreen(
                 )
             }
         } else {
+            Box(Modifier.pullRefresh(pullRefreshState)) {
             LazyColumn(
                 contentPadding = PaddingValues(bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -1092,6 +1085,15 @@ fun FlashscoreStyleMatchesScreen(
                             }
 
                             Text(
+                                if (favoriteLeagues.contains(league.id)) "★" else "☆",
+                                color = if (favoriteLeagues.contains(league.id)) AccentGold else appMuted(),
+                                modifier = Modifier
+                                    .clickable { onToggleLeagueFavorite(league.id) }
+                                    .padding(end = 8.dp),
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Text(
                                 "${matches.size} meccs",
                                 color = AccentCyan,
                                 style = MaterialTheme.typography.labelSmall
@@ -1121,6 +1123,8 @@ fun FlashscoreStyleMatchesScreen(
                                 league = league,
                                 api = api,
                                 apiKey = apiKey,
+                                favoriteTeams = favoriteTeams,
+                                onToggleTeamFavorite = onToggleTeamFavorite,
                                 onOpenStats = {
                                     onOpenStats(league, match)
                                 },
@@ -1129,6 +1133,14 @@ fun FlashscoreStyleMatchesScreen(
                         }
                     }
                 }
+            }
+            PullRefreshIndicator(
+                refreshing = false,
+                state = pullRefreshState,
+                modifier = Modifier.align(Alignment.TopCenter),
+                backgroundColor = appCard(),
+                contentColor = AccentGreen
+            )
             }
         }
     }
@@ -1148,6 +1160,8 @@ fun FlashscoreMatchRow(
     league: LeagueGroup,
     api: StatPalApi,
     apiKey: String,
+    favoriteTeams: Set<String>,
+    onToggleTeamFavorite: (String) -> Unit,
     onOpenStats: () -> Unit,
     onAddBet: (String, String, Double, Int) -> Unit
 ) {
@@ -1260,7 +1274,16 @@ fun FlashscoreMatchRow(
                             Text(
                                 match.home.name,
                                 color = appText(),
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                if (favoriteTeams.contains(match.home.id)) "★" else "☆",
+                                color = if (favoriteTeams.contains(match.home.id)) AccentGold else appMuted(),
+                                modifier = Modifier
+                                    .clickable { onToggleTeamFavorite(match.home.id) }
+                                    .padding(start = 4.dp),
+                                fontWeight = FontWeight.Bold
                             )
                         }
 
@@ -1292,7 +1315,16 @@ fun FlashscoreMatchRow(
                             Text(
                                 match.away.name,
                                 color = appText(),
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                if (favoriteTeams.contains(match.away.id)) "★" else "☆",
+                                color = if (favoriteTeams.contains(match.away.id)) AccentGold else appMuted(),
+                                modifier = Modifier
+                                    .clickable { onToggleTeamFavorite(match.away.id) }
+                                    .padding(start = 4.dp),
+                                fontWeight = FontWeight.Bold
                             )
                         }
 
