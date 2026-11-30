@@ -374,7 +374,7 @@ fun SoccertipsApp(
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var balance by remember { mutableIntStateOf(10000) }
-    var myBets by remember { mutableStateOf(emptyList<UserBet>()) }
+    var myBets by remember { mutableStateOf(SlipStorage.load(context)) }
     var selectedMatchForStats by remember {
         mutableStateOf<SelectedMatchContext?>(null)
     }
@@ -648,8 +648,8 @@ fun SoccertipsApp(
                                 )
                             },
                             onAddBet = { matchName, pick, odd, stake ->
-                                // Akkumulátor szelvény: csak a választást adjuk hozzá, a tétet a szelvényen állítjuk
                                 myBets = myBets + UserBet(matchName, pick, odd, 0)
+                                SlipStorage.save(context, myBets)
                             }
                         )
                     }
@@ -658,14 +658,13 @@ fun SoccertipsApp(
                         bets = myBets,
                         onRemove = { index ->
                             if (index in myBets.indices) {
-                                val removed = myBets[index]
-                                balance += removed.stake  // refund individual stake if any
                                 myBets = myBets.filterIndexed { i, _ -> i != index }
+                                SlipStorage.save(context, myBets)
                             }
                         },
                         onClear = {
-                            myBets.forEach { balance += it.stake }
                             myBets = emptyList()
+                            SlipStorage.clear(context)
                         }
                     )
                 }
