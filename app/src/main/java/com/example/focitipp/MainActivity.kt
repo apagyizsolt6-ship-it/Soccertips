@@ -41,6 +41,7 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import com.example.focitipp.ui.theme.LocalAppDark
 
 private val BgDark = Color(0xFF0D151C)
 private val CardDark = Color(0xFF16222D)
@@ -56,8 +57,6 @@ private val CardLight = Color(0xFFFFFFFF)
 private val HeaderLight = Color(0xFFE0EAF1)
 private val TextLight = Color(0xFF17232D)
 private val MutedLight = Color(0xFF607482)
-
-private val LocalAppDark = compositionLocalOf { true }
 
 @Composable
 private fun appBackground(): Color =
