@@ -93,6 +93,81 @@ private inline fun <reified T> anyListDeserializer(): JsonDeserializer<List<T>> 
     }
 }
 
+
+// ============================================================
+// ODDS MARKET DESERIALIZER
+// Handles bookmaker as object OR array
+// ============================================================
+private class BookmakerDeserializer : JsonDeserializer<Bookmaker> {
+    override fun deserialize(
+        json: JsonElement?,
+        typeOfT: Type?,
+        context: JsonDeserializationContext?
+    ): Bookmaker {
+        if (json == null || !json.isJsonObject || context == null) return Bookmaker()
+        val obj = json.asJsonObject
+        val odds = mutableListOf<OddItem>()
+        val oddElement = obj.get("odd")
+        when {
+            oddElement == null || oddElement.isJsonNull -> {}
+            oddElement.isJsonArray -> {
+                oddElement.asJsonArray.forEach { item ->
+                    if (item != null && item.isJsonObject) {
+                        try {
+                            val o = context.deserialize<OddItem>(item, OddItem::class.java)
+                            if (o != null) odds.add(o)
+                        } catch (_: Exception) {}
+                    }
+                }
+            }
+            oddElement.isJsonObject -> {
+                try {
+                    val o = context.deserialize<OddItem>(oddElement, OddItem::class.java)
+                    if (o != null) odds.add(o)
+                } catch (_: Exception) {}
+            }
+        }
+        return Bookmaker(odd = odds)
+    }
+}
+
+private class OddsMarketDeserializer : JsonDeserializer<OddsMarket> {
+    override fun deserialize(
+        json: JsonElement?,
+        typeOfT: Type?,
+        context: JsonDeserializationContext?
+    ): OddsMarket {
+        if (json == null || !json.isJsonObject || context == null) {
+            return OddsMarket()
+        }
+        val obj = json.asJsonObject
+        val name = obj.get("name")?.asString ?: ""
+
+        val bookmakers = mutableListOf<Bookmaker>()
+        val bmElement = obj.get("bookmaker")
+        when {
+            bmElement == null || bmElement.isJsonNull -> {}
+            bmElement.isJsonArray -> {
+                bmElement.asJsonArray.forEach { item ->
+                    if (item != null && item.isJsonObject) {
+                        try {
+                            val bm = context.deserialize<Bookmaker>(item, Bookmaker::class.java)
+                            if (bm != null) bookmakers.add(bm)
+                        } catch (_: Exception) {}
+                    }
+                }
+            }
+            bmElement.isJsonObject -> {
+                try {
+                    val bm = context.deserialize<Bookmaker>(bmElement, Bookmaker::class.java)
+                    if (bm != null) bookmakers.add(bm)
+                } catch (_: Exception) {}
+            }
+        }
+        return OddsMarket(name = name, bookmaker = bookmakers)
+    }
+}
+
 // ============================================================
 // LEAGUE GROUP DESERIALIZER
 //
@@ -337,10 +412,18 @@ object StatPalService {
             )
 
             .registerTypeAdapter(
+                OddsMarket::class.java,
+                OddsMarketDeserializer()
+            )
+            .registerTypeAdapter(
                 object : TypeToken<List<OddsMarket>>() {}.type,
                 anyListDeserializer<OddsMarket>()
             )
 
+            .registerTypeAdapter(
+                Bookmaker::class.java,
+                BookmakerDeserializer()
+            )
             .registerTypeAdapter(
                 object : TypeToken<List<Bookmaker>>() {}.type,
                 anyListDeserializer<Bookmaker>()

@@ -557,7 +557,11 @@ fun SoccertipsApp(
                     api = api,
                     apiKey = apiKey,
                     selected = selectedMatchForStats!!,
-                    onBack = { selectedMatchForStats = null }
+                    onBack = { selectedMatchForStats = null },
+                    onAddBet = { matchName, pick, odd, stake ->
+                        myBets = myBets + UserBet(matchName, pick, odd, stake)
+                        balance -= stake
+                    }
                 )
             } else {
                 when {
@@ -1173,6 +1177,7 @@ fun FlashscoreMatchRow(
     var homeOdd by remember { mutableStateOf<Double?>(null) }
     var drawOdd by remember { mutableStateOf<Double?>(null) }
     var awayOdd by remember { mutableStateOf<Double?>(null) }
+    var showBetDialog by remember { mutableStateOf(false) }
 
     val statusType = classifyMatchStatus(match.status)
     val isLive = statusType == MatchStatusType.LIVE
@@ -1437,6 +1442,7 @@ private fun BetDialog(
     var homeOdd by remember { mutableStateOf<Double?>(null) }
     var drawOdd by remember { mutableStateOf<Double?>(null) }
     var awayOdd by remember { mutableStateOf<Double?>(null) }
+    var showBetDialog by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -1566,7 +1572,8 @@ fun MatchStatsDetailScreen(
     api: StatPalApi,
     apiKey: String,
     selected: SelectedMatchContext,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onAddBet: (String, String, Double, Int) -> Unit
 ) {
     var isLoading by remember { mutableStateOf(true) }
     var detail by remember {
@@ -1575,6 +1582,7 @@ fun MatchStatsDetailScreen(
     var homeOdd by remember { mutableStateOf<Double?>(null) }
     var drawOdd by remember { mutableStateOf<Double?>(null) }
     var awayOdd by remember { mutableStateOf<Double?>(null) }
+    var showBetDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(selected) {
         try {
@@ -1751,6 +1759,19 @@ fun MatchStatsDetailScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Tipp gomb
+        item {
+            Button(
+                onClick = { showBetDialog = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentGreen)
+            ) {
+                Text("Tipp hozzáadása", color = Color(0xFF062112), fontWeight = FontWeight.Bold)
             }
         }
 
@@ -1946,6 +1967,20 @@ fun MatchStatsDetailScreen(
                 )
             }
         }
+    }
+
+    if (showBetDialog) {
+        BetDialog(
+            match = selected.match,
+            league = LeagueGroup(id = selected.leagueId, name = selected.leagueName, country = selected.leagueCountry),
+            api = api,
+            apiKey = apiKey,
+            onDismiss = { showBetDialog = false },
+            onConfirm = { pick, odd, stake ->
+                onAddBet("${selected.match.home.name} - ${selected.match.away.name}", pick, odd, stake)
+                showBetDialog = false
+            }
+        )
     }
 }
 
