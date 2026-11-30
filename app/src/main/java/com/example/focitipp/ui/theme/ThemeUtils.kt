@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-private val LocalAppDark = compositionLocalOf { true }
+val LocalAppDark = compositionLocalOf { true }
 
 @Composable
 fun appBackground(isDark: Boolean): Color =
