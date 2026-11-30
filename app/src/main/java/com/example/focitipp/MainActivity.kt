@@ -430,7 +430,7 @@ fun SoccertipsApp(
     LaunchedEffect(Unit) {
         // Itt lehetne egy remote JSON-t lekérdezni a legfrissebb versionCode-ért.
         // Most egyszerűsített: ha a beépített "legújabb" nagyobb, mint a jelenlegi.
-        val currentVersion = 5 // ezt a build.gradle.kts versionCode-jával tartsd szinkronban
+        val currentVersion = 6 // ezt a build.gradle.kts versionCode-jával tartsd szinkronban
         val latestVersion = 5  // ide jöhet a szerverről jövő érték
         if (latestVersion > currentVersion) {
             showUpdateDialog = true
@@ -456,7 +456,7 @@ fun SoccertipsApp(
                         Spacer(modifier = Modifier.width(6.dp))
 
                         Text(
-                            "v1.4",
+                            "v1.5",
                             color = appMuted(),
                             style = MaterialTheme.typography.labelSmall
                         )
@@ -1822,12 +1822,13 @@ fun MatchStatsDetailScreen(
         } else if (matchEvents.isEmpty()) {
             item {
                 Text(
-                    "Ehhez a mérkőzéshez jelenleg nem érhető el részletes statisztika.",
+                    "Ehhez a mérkőzéshez jelenleg nem érhető el részletes statisztika.\n\nA mérkőzés még nem kezdődött el, vagy nincs elérhető adat.",
                     color = appMuted(),
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp)
+                        .padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
         }
