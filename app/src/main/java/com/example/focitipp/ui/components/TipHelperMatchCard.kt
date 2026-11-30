@@ -67,7 +67,7 @@ fun TipHelperMatchCard(
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .clickable { onOpenStats() },
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = appCard()),
+        colors = CardDefaults.cardColors(containerColor = appCard(isDark)),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.3f))
     ) {
         Column {
@@ -103,7 +103,7 @@ fun TipHelperMatchCard(
             Column(Modifier.padding(12.dp)) {
                 Text(
                     "A mérkőzés győztese",
-                    color = appMuted(),
+                    color = appMuted(isDark),
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 )
@@ -111,11 +111,11 @@ fun TipHelperMatchCard(
                 Text(
                     "Labdarúgás",
                     fontWeight = FontWeight.Bold,
-                    color = appText()
+                    color = appText(isDark)
                 )
                 Text(
                     CountryLeagueLocalization.leagueHungarian(league.name, league.country),
-                    color = appMuted(),
+                    color = appMuted(isDark),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(8.dp))
@@ -131,7 +131,7 @@ fun TipHelperMatchCard(
                     ).forEach { (label, pair) ->
                         val (pick, odd) = pair
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(label, color = appMuted(), style = MaterialTheme.typography.labelSmall)
+                            Text(label, color = appMuted(isDark), style = MaterialTheme.typography.labelSmall)
                             Checkbox(
                                 checked = isSelected == pick,
                                 onCheckedChange = {
@@ -141,7 +141,7 @@ fun TipHelperMatchCard(
                             )
                             Text(
                                 odd?.let { "%.2f".format(it) } ?: "-",
-                                color = appText(),
+                                color = appText(isDark),
                                 fontWeight = FontWeight.Medium
                             )
                         }
