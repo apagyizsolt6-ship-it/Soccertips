@@ -42,7 +42,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URL
-import java.net.HttpURLConnection
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -123,7 +122,7 @@ private fun formatMatchDateTime(
             ?: return "$date $time"
 
         outputFormat.format(parsedDate)
-    } catch (_: Exception) {
+    } catch (_: ExceFtion) {
         "$date $time"
     }
 }
@@ -159,7 +158,7 @@ private fun normalizeMatchStatus(status: String?): String {
         ?.uppercase(Locale.ROOT)
         ?.replace('-', '_')
         ?.replace(' ', '_')
-        .orEmpty()
+        .orEmFty()
 }
 
 private fun classifyMatchStatus(status: String?): MatchStatusType {
@@ -283,12 +282,6 @@ data class UserBet(
     val stake: Int
 )
 
-
-// ============================================================
-// ODDS CACHE (ligánként)
-// ============================================================
-private val oddsCache = mutableMapOf<String, PrematchOddsResponse>()
-
 data class SelectedMatchContext(
     val leagueId: String,
     val leagueName: String,
@@ -353,7 +346,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OFtIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SoccertipsApp(
     api: StatPalApi,
@@ -367,7 +360,7 @@ fun SoccertipsApp(
     var showKeyEditor by remember { mutableStateOf(apiKey.isBlank()) }
 
     var dayOffset by remember { mutableIntStateOf(0) }
-    var leagues by remember { mutableStateOf(emptyList<LeagueGroup>()) }
+    var leagues by remember { mutableStateOf(emFtyList<LeagueGroup>()) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -378,7 +371,7 @@ fun SoccertipsApp(
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var balance by remember { mutableIntStateOf(10000) }
-    var myBets by remember { mutableStateOf(emptyList<UserBet>()) }
+    var myBets by remember { mutableStateOf(emFtyList<UserBet>()) }
     var selectedMatchForStats by remember {
         mutableStateOf<SelectedMatchContext?>(null)
     }
@@ -397,14 +390,14 @@ fun SoccertipsApp(
 
                 val fetchedLeagues = if (offsetValue == 0) {
                     api.getLiveMatches(keyToUse)
-                        .liveMatches?.league ?: emptyList()
+                        .liveMatches?.league ?: emFtyList()
                 } else {
                     api.getDailyMatches(offsetValue, keyToUse)
-                        .data?.league ?: emptyList()
+                        .data?.league ?: emFtyList()
                 }
 
                 leagues = fetchedLeagues
-            } catch (e: Exception) {
+            } catch (e: ExceFtion) {
                 errorMessage =
                     "Nem sikerült betölteni a meccseket: " +
                     (e.localizedMessage ?: "Ismeretlen hiba")
@@ -476,7 +469,7 @@ fun SoccertipsApp(
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = "$balance pt",
+                                text = "${balance} Ft",
                                 color = AccentCyan,
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.labelLarge,
@@ -564,11 +557,7 @@ fun SoccertipsApp(
                     api = api,
                     apiKey = apiKey,
                     selected = selectedMatchForStats!!,
-                    onBack = { selectedMatchForStats = null },
-                    onAddBet = { matchName, pick, odd, stake ->
-                        myBets = myBets + UserBet(matchName, pick, odd, stake)
-                        balance -= stake
-                    }
+                    onBack = { selectedMatchForStats = null }
                 )
             } else {
                 when {
@@ -673,32 +662,11 @@ fun SoccertipsApp(
                                 try {
                                     updateProgress = "Letöltés..."
                                     val apkFile = withContext(Dispatchers.IO) {
-                                        var url = URL(UpdateChecker.LATEST_APK_URL)
-                                        var connection = url.openConnection() as HttpURLConnection
-                                        connection.instanceFollowRedirects = true
-                                        connection.setRequestProperty("User-Agent", "Soccertips-Android")
+                                        val url = URL(UpdateChecker.LATEST_APK_URL)
+                                        val connection = url.openConnection()
                                         connection.connect()
-
-                                        // Follow redirects manually if needed
-                                        var redirects = 0
-                                        while (connection.responseCode in 300..399 && redirects < 5) {
-                                            val location = connection.getHeaderField("Location")
-                                                ?: throw Exception("Nincs redirect URL")
-                                            connection.disconnect()
-                                            url = URL(location)
-                                            connection = url.openConnection() as HttpURLConnection
-                                            connection.instanceFollowRedirects = true
-                                            connection.setRequestProperty("User-Agent", "Soccertips-Android")
-                                            connection.connect()
-                                            redirects++
-                                        }
-
-                                        if (connection.responseCode != 200) {
-                                            throw Exception("HTTP ${connection.responseCode}")
-                                        }
-
                                         val file = File(context.cacheDir, "update.apk")
-                                        connection.inputStream.use { input ->
+                                        connection.getInputStream().use { input ->
                                             file.outputStream().use { output ->
                                                 input.copyTo(output)
                                             }
@@ -708,7 +676,7 @@ fun SoccertipsApp(
                                     updateProgress = "Telepítés indítása..."
                                     installApk(context, apkFile)
                                     showUpdateDialog = false
-                                } catch (e: Exception) {
+                                } catch (e: ExceFtion) {
                                     updateProgress = "Hiba: ${e.localizedMessage ?: "ismeretlen"}"
                                 }
                             }
@@ -787,7 +755,7 @@ fun ApiKeySettingsScreen(
                                 "Kulcs érvényes! Mai kérések: " +
                                 "${countResp.requestCount ?: 0} " +
                                 "(${countResp.currentDate ?: ""})"
-                        } catch (e: Exception) {
+                        } catch (e: ExceFtion) {
                             statusText =
                                 "Ellenőrzési hiba: ${e.localizedMessage}"
                         } finally {
@@ -838,7 +806,7 @@ fun ApiKeySettingsScreen(
 }
 
 @Composable
-@OptIn(ExperimentalMaterialApi::class)
+@OFtIn(ExperimentalMaterialApi::class)
 fun FlashscoreStyleMatchesScreen(
     api: StatPalApi,
     apiKey: String,
@@ -859,7 +827,7 @@ fun FlashscoreStyleMatchesScreen(
     onOpenStats: (LeagueGroup, SoccerMatch) -> Unit,
     onAddBet: (String, String, Double, Int) -> Unit
 ) {
-    val offsetOptions = listOf(-2, -1, 0, 1, 2, 3)
+    val offsetOFtions = listOf(-2, -1, 0, 1, 2, 3)
 
     val sortedLeagues = remember(leagues) {
         CountryLeagueLocalization.sortLeagues(leagues)
@@ -869,12 +837,12 @@ fun FlashscoreStyleMatchesScreen(
         val q = searchQuery.trim().lowercase()
         sortedLeagues.mapNotNull { league ->
             val leagueFav = favoriteLeagues.contains(league.id)
-            val matches = (league.match ?: emptyList()).filter { match ->
+            val matches = (league.match ?: emFtyList()).filter { match ->
                 val liveOk = !onlyLive || isLiveMatch(match.status)
                 val favOk = !onlyFavorites || leagueFav ||
                     favoriteTeams.contains(match.home.id) ||
                     favoriteTeams.contains(match.away.id)
-                val searchOk = q.isEmpty() ||
+                val searchOk = q.isEmFty() ||
                     match.home.name.lowercase().contains(q) ||
                     match.away.name.lowercase().contains(q) ||
                     league.name.lowercase().contains(q) ||
@@ -882,7 +850,7 @@ fun FlashscoreStyleMatchesScreen(
                 liveOk && favOk && searchOk
             }
 
-            if (matches.isNotEmpty()) league to matches else null
+            if (matches.isNotEmFty()) league to matches else null
         }
     }
 
@@ -896,7 +864,7 @@ fun FlashscoreStyleMatchesScreen(
     }
 
     var expandedLeagues by remember {
-        mutableStateOf<Set<String>>(emptySet())
+        mutableStateOf<Set<String>>(emFtySet())
     }
 
     LaunchedEffect(leagueKeys) {
@@ -908,7 +876,7 @@ fun FlashscoreStyleMatchesScreen(
         onRefresh = onRefresh
     )
 
-val allExpanded = leagueKeys.isNotEmpty() &&
+val allExpanded = leagueKeys.isNotEmFty() &&
         leagueKeys.all { it in expandedLeagues }
 
     Column(
@@ -925,7 +893,7 @@ val allExpanded = leagueKeys.isNotEmpty() &&
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            offsetOptions.forEach { off ->
+            offsetOFtions.forEach { off ->
                 val label = when (off) {
                     0 -> "Ma"
                     -1 -> "Tegnap"
@@ -1015,7 +983,7 @@ val allExpanded = leagueKeys.isNotEmpty() &&
                 TextButton(
                     onClick = {
                         expandedLeagues = if (allExpanded) {
-                            emptySet()
+                            emFtySet()
                         } else {
                             leagueKeys.toSet()
                         }
@@ -1038,7 +1006,7 @@ val allExpanded = leagueKeys.isNotEmpty() &&
             }
         }
 
-        if (visibleLeagues.isEmpty()) {
+        if (visibleLeagues.isEmFty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1184,8 +1152,8 @@ val allExpanded = leagueKeys.isNotEmpty() &&
 
 private fun displayScore(goals: String?, treatAsNotStarted: Boolean): String {
     if (treatAsNotStarted) return "-"
-    val g = goals?.trim().orEmpty()
-    if (g.isEmpty() || g == "?" || g == "-" || g == "null") return "-"
+    val g = goals?.trim().orEmFty()
+    if (g.isEmFty() || g == "?" || g == "-" || g == "null") return "-"
     return g
 }
 
@@ -1228,9 +1196,7 @@ fun FlashscoreMatchRow(
         if (apiKey.isBlank() || league.id.isBlank()) return@LaunchedEffect
         oddsLoading = true
         try {
-            val resp = oddsCache.getOrPut(league.id) {
-                api.getPrematchOdds(league.id, apiKey)
-            }
+            val resp = api.getPrematchOdds(league.id, apiKey)
             val oddsMatch = resp.prematchOdds?.league?.match
                 ?.find { it.mainId == match.mainId }
             val market = oddsMatch?.odds?.find { 
@@ -1247,7 +1213,7 @@ fun FlashscoreMatchRow(
                     "2", "AWAY", "A" -> awayOdd = v
                 }
             }
-        } catch (_: Exception) {}
+        } catch (_: ExceFtion) {}
         oddsLoading = false
     }
 
@@ -1500,7 +1466,7 @@ private fun BetDialog(
             if (homeOdd == null && drawOdd == null && awayOdd == null) {
                 error = "Nem található 1X2 piac"
             }
-        } catch (e: Exception) {
+        } catch (e: ExceFtion) {
             error = "Hiba: ${e.localizedMessage ?: e.javaClass.simpleName}"
         } finally {
             loading = false
@@ -1564,7 +1530,7 @@ private fun BetDialog(
                     OutlinedTextField(
                         value = stake,
                         onValueChange = { stake = it.filter { c -> c.isDigit() } },
-                        label = { Text("Tét (pt)") },
+                        label = { Text("Tét (Ft)") },
                         singleLine = true
                     )
                 }
@@ -1600,8 +1566,7 @@ fun MatchStatsDetailScreen(
     api: StatPalApi,
     apiKey: String,
     selected: SelectedMatchContext,
-    onBack: () -> Unit,
-    onAddBet: (String, String, Double, Int) -> Unit
+    onBack: () -> Unit
 ) {
     var isLoading by remember { mutableStateOf(true) }
     var detail by remember {
@@ -1610,7 +1575,6 @@ fun MatchStatsDetailScreen(
     var homeOdd by remember { mutableStateOf<Double?>(null) }
     var drawOdd by remember { mutableStateOf<Double?>(null) }
     var awayOdd by remember { mutableStateOf<Double?>(null) }
-    var showBetDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(selected) {
         try {
@@ -1624,7 +1588,7 @@ fun MatchStatsDetailScreen(
             )
 
             val list = resp.matchStats?.tournament?.matches
-                ?: emptyList()
+                ?: emFtyList()
 
             detail = list.find {
                 it.mainId == selected.match.mainId
@@ -1637,7 +1601,7 @@ fun MatchStatsDetailScreen(
                     ignoreCase = true
                 )
             }
-        } catch (_: Exception) {
+        } catch (_: ExceFtion) {
             detail = null
         }
 
@@ -1659,12 +1623,12 @@ fun MatchStatsDetailScreen(
                     "2", "AWAY", "A" -> awayOdd = v
                 }
             }
-        } catch (_: Exception) {}
+        } catch (_: ExceFtion) {}
 
         isLoading = false
     }
 
-    val matchEvents = selected.match.events?.event ?: emptyList()
+    val matchEvents = selected.match.events?.event ?: emFtyList()
 
     LazyColumn(
         modifier = Modifier
@@ -1790,19 +1754,7 @@ fun MatchStatsDetailScreen(
             }
         }
 
-        item {
-            Button(
-                onClick = { showBetDialog = true },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AccentGreen)
-            ) {
-                Text("Tipp hozzáadása", color = Color(0xFF062112), fontWeight = FontWeight.Bold)
-            }
-        }
-
-        if (matchEvents.isNotEmpty()) {
+        if (matchEvents.isNotEmFty()) {
             item {
                 Card(
                     colors = CardDefaults.cardColors(
@@ -1941,7 +1893,7 @@ fun MatchStatsDetailScreen(
                         }
                     }
                 }
-            } else if (matchEvents.isEmpty()) {
+            } else if (matchEvents.isEmFty()) {
                 item {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = appCard()),
@@ -1981,7 +1933,7 @@ fun MatchStatsDetailScreen(
                     }
                 }
             }
-        } else if (matchEvents.isEmpty()) {
+        } else if (matchEvents.isEmFty()) {
             item {
                 Text(
                     "Ehhez a mérkőzéshez jelenleg nem érhető el részletes statisztika.\n\nA mérkőzés még nem kezdődött el, vagy nincs elérhető adat.",
@@ -1994,20 +1946,6 @@ fun MatchStatsDetailScreen(
                 )
             }
         }
-    }
-
-    if (showBetDialog) {
-        BetDialog(
-            match = selected.match,
-            league = LeagueGroup(id = selected.leagueId, name = selected.leagueName, country = selected.leagueCountry),
-            api = api,
-            apiKey = apiKey,
-            onDismiss = { showBetDialog = false },
-            onConfirm = { pick, odd, stake ->
-                onAddBet("${selected.match.home.name} - ${selected.match.away.name}", pick, odd, stake)
-                showBetDialog = false
-            }
-        )
     }
 }
 
@@ -2043,43 +1981,51 @@ fun BetsHistoryScreen(bets: List<UserBet>) {
     val totalPotential = bets.sumOf { (it.stake * it.odd).toInt() }
     val context = LocalContext.current
 
-    if (bets.isEmpty()) {
+    if (bets.isEmFty()) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(appBackground()),
+            modifier = Modifier.fillMaxSize().background(appBackground()),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                "Még nincs megtett tipp a szelvényeden.",
-                color = appMuted()
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Szelvényed üres", color = appMuted(), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text("Tippeld meg a meccseket az Eredmények fülön.", color = appMuted())
+            }
         }
     } else {
         LazyColumn(
             modifier = Modifier.background(appBackground()),
-            contentPadding = PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = appHeader()),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("Összesítés", fontWeight = FontWeight.Bold, color = AccentGreen)
-                        Text("Tétek összesen: $totalStake pt", color = appText())
-                        Text("Potenciális nyeremény: $totalPotential pt", color = AccentGold, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Szelvény összesítés", fontWeight = FontWeight.Bold, color = AccentGreen, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Tét összesen", color = appMuted())
+                            Text("$totalStake Ft", fontWeight = FontWeight.Bold, color = appText())
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Potenciális nyeremény", color = appMuted())
+                            Text("$totalPotential Ft", fontWeight = FontWeight.Bold, color = AccentGold, style = MaterialTheme.typography.titleMedium)
+                        }
+                        Spacer(Modifier.height(14.dp))
                         Button(
                             onClick = {
                                 val text = buildString {
                                     appendLine("SOCCERTIPS szelvény")
-                                    appendLine("Tétek: $totalStake pt")
-                                    appendLine("Potenciális: $totalPotential pt")
+                                    appendLine("Tét: $totalStake Ft")
+                                    appendLine("Potenciális nyeremény: $totalPotential Ft")
                                     appendLine()
                                     bets.forEach { b ->
-                                        appendLine("${b.matchName} → ${b.pick} @ ${"%.2f".format(b.odd)} (${b.stake} pt)")
+                                        appendLine("${b.matchName} → ${b.pick} @ ${"%.2f".format(b.odd)} (${b.stake} Ft)")
                                     }
                                 }
                                 val intent = Intent(Intent.ACTION_SEND).apply {
@@ -2088,47 +2034,43 @@ fun BetsHistoryScreen(bets: List<UserBet>) {
                                 }
                                 context.startActivity(Intent.createChooser(intent, "Szelvény megosztása"))
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen)
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("Megosztás", color = Color(0xFF062112))
+                            Text("Szelvény megosztása", color = Color(0xFF062112), fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
 
-            itemsIndexed(
-                bets,
-                key = { index, _ -> "bet_$index" }
-            ) { _, bet ->
+            itemsIndexed(bets, key = { index, _ -> "bet_$index" }) { _, bet ->
                 Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = appCard()
-                    ),
-                    border = BorderStroke(
-                        1.dp,
-                        AccentCyan.copy(alpha = 0.4f)
-                    ),
+                    colors = CardDefaults.cardColors(containerColor = appCard()),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(
-                            bet.matchName,
-                            fontWeight = FontWeight.Bold,
-                            color = appText()
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Text(
-                            "Tipp: ${bet.pick} • Szorzó: ${String.format("%.2f", bet.odd)}",
-                            color = AccentGold
-                        )
-
-                        Text(
-                            "Tét: ${bet.stake} pt → Várható: ${(bet.stake * bet.odd).toInt()} pt",
-                            color = AccentGreen,
-                            fontWeight = FontWeight.Bold
-                        )
+                    Column(Modifier.padding(14.dp)) {
+                        Text(bet.matchName, fontWeight = FontWeight.Bold, color = appText(), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        Surface(color = AccentGold.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
+                            Text(
+                                "${bet.pick}  @  ${"%.2f".format(bet.odd)}",
+                                color = AccentGold,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Tét", color = appMuted())
+                            Text("${bet.stake} Ft", color = appText())
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Várható nyeremény", color = appMuted())
+                            Text("${(bet.stake * bet.odd).toInt()} Ft", color = AccentGreen, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
