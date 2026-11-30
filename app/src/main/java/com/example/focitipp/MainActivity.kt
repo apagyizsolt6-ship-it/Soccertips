@@ -1177,7 +1177,6 @@ fun FlashscoreMatchRow(
     var homeOdd by remember { mutableStateOf<Double?>(null) }
     var drawOdd by remember { mutableStateOf<Double?>(null) }
     var awayOdd by remember { mutableStateOf<Double?>(null) }
-    var showBetDialog by remember { mutableStateOf(false) }
 
     val statusType = classifyMatchStatus(match.status)
     val isLive = statusType == MatchStatusType.LIVE
@@ -1442,7 +1441,6 @@ private fun BetDialog(
     var homeOdd by remember { mutableStateOf<Double?>(null) }
     var drawOdd by remember { mutableStateOf<Double?>(null) }
     var awayOdd by remember { mutableStateOf<Double?>(null) }
-    var showBetDialog by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -1762,7 +1760,6 @@ fun MatchStatsDetailScreen(
             }
         }
 
-        // Tipp gomb
         item {
             Button(
                 onClick = { showBetDialog = true },
