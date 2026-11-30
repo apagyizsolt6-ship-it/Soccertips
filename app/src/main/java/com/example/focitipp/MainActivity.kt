@@ -122,7 +122,7 @@ private fun formatMatchDateTime(
             ?: return "$date $time"
 
         outputFormat.format(parsedDate)
-    } catch (_: ExceFtion) {
+    } catch (_: Exception) {
         "$date $time"
     }
 }
@@ -158,7 +158,7 @@ private fun normalizeMatchStatus(status: String?): String {
         ?.uppercase(Locale.ROOT)
         ?.replace('-', '_')
         ?.replace(' ', '_')
-        .orEmFty()
+        .orEmpty()
 }
 
 private fun classifyMatchStatus(status: String?): MatchStatusType {
@@ -346,7 +346,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OFtIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SoccertipsApp(
     api: StatPalApi,
@@ -360,7 +360,7 @@ fun SoccertipsApp(
     var showKeyEditor by remember { mutableStateOf(apiKey.isBlank()) }
 
     var dayOffset by remember { mutableIntStateOf(0) }
-    var leagues by remember { mutableStateOf(emFtyList<LeagueGroup>()) }
+    var leagues by remember { mutableStateOf(emptyList<LeagueGroup>()) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -371,7 +371,7 @@ fun SoccertipsApp(
     var searchQuery by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
     var balance by remember { mutableIntStateOf(10000) }
-    var myBets by remember { mutableStateOf(emFtyList<UserBet>()) }
+    var myBets by remember { mutableStateOf(emptyList<UserBet>()) }
     var selectedMatchForStats by remember {
         mutableStateOf<SelectedMatchContext?>(null)
     }
@@ -390,14 +390,14 @@ fun SoccertipsApp(
 
                 val fetchedLeagues = if (offsetValue == 0) {
                     api.getLiveMatches(keyToUse)
-                        .liveMatches?.league ?: emFtyList()
+                        .liveMatches?.league ?: emptyList()
                 } else {
                     api.getDailyMatches(offsetValue, keyToUse)
-                        .data?.league ?: emFtyList()
+                        .data?.league ?: emptyList()
                 }
 
                 leagues = fetchedLeagues
-            } catch (e: ExceFtion) {
+            } catch (e: Exception) {
                 errorMessage =
                     "Nem sikerült betölteni a meccseket: " +
                     (e.localizedMessage ?: "Ismeretlen hiba")
@@ -469,7 +469,7 @@ fun SoccertipsApp(
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = "${balance} Ft",
+                                text = "$balance Ft",
                                 color = AccentCyan,
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.labelLarge,
@@ -676,7 +676,7 @@ fun SoccertipsApp(
                                     updateProgress = "Telepítés indítása..."
                                     installApk(context, apkFile)
                                     showUpdateDialog = false
-                                } catch (e: ExceFtion) {
+                                } catch (e: Exception) {
                                     updateProgress = "Hiba: ${e.localizedMessage ?: "ismeretlen"}"
                                 }
                             }
@@ -755,7 +755,7 @@ fun ApiKeySettingsScreen(
                                 "Kulcs érvényes! Mai kérések: " +
                                 "${countResp.requestCount ?: 0} " +
                                 "(${countResp.currentDate ?: ""})"
-                        } catch (e: ExceFtion) {
+                        } catch (e: Exception) {
                             statusText =
                                 "Ellenőrzési hiba: ${e.localizedMessage}"
                         } finally {
@@ -806,7 +806,7 @@ fun ApiKeySettingsScreen(
 }
 
 @Composable
-@OFtIn(ExperimentalMaterialApi::class)
+@OptIn(ExperimentalMaterialApi::class)
 fun FlashscoreStyleMatchesScreen(
     api: StatPalApi,
     apiKey: String,
@@ -827,7 +827,7 @@ fun FlashscoreStyleMatchesScreen(
     onOpenStats: (LeagueGroup, SoccerMatch) -> Unit,
     onAddBet: (String, String, Double, Int) -> Unit
 ) {
-    val offsetOFtions = listOf(-2, -1, 0, 1, 2, 3)
+    val offsetOptions = listOf(-2, -1, 0, 1, 2, 3)
 
     val sortedLeagues = remember(leagues) {
         CountryLeagueLocalization.sortLeagues(leagues)
@@ -837,12 +837,12 @@ fun FlashscoreStyleMatchesScreen(
         val q = searchQuery.trim().lowercase()
         sortedLeagues.mapNotNull { league ->
             val leagueFav = favoriteLeagues.contains(league.id)
-            val matches = (league.match ?: emFtyList()).filter { match ->
+            val matches = (league.match ?: emptyList()).filter { match ->
                 val liveOk = !onlyLive || isLiveMatch(match.status)
                 val favOk = !onlyFavorites || leagueFav ||
                     favoriteTeams.contains(match.home.id) ||
                     favoriteTeams.contains(match.away.id)
-                val searchOk = q.isEmFty() ||
+                val searchOk = q.isEmpty() ||
                     match.home.name.lowercase().contains(q) ||
                     match.away.name.lowercase().contains(q) ||
                     league.name.lowercase().contains(q) ||
@@ -850,7 +850,7 @@ fun FlashscoreStyleMatchesScreen(
                 liveOk && favOk && searchOk
             }
 
-            if (matches.isNotEmFty()) league to matches else null
+            if (matches.isNotEmpty()) league to matches else null
         }
     }
 
@@ -864,7 +864,7 @@ fun FlashscoreStyleMatchesScreen(
     }
 
     var expandedLeagues by remember {
-        mutableStateOf<Set<String>>(emFtySet())
+        mutableStateOf<Set<String>>(emptySet())
     }
 
     LaunchedEffect(leagueKeys) {
@@ -876,7 +876,7 @@ fun FlashscoreStyleMatchesScreen(
         onRefresh = onRefresh
     )
 
-val allExpanded = leagueKeys.isNotEmFty() &&
+val allExpanded = leagueKeys.isNotEmpty() &&
         leagueKeys.all { it in expandedLeagues }
 
     Column(
@@ -893,7 +893,7 @@ val allExpanded = leagueKeys.isNotEmFty() &&
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            offsetOFtions.forEach { off ->
+            offsetOptions.forEach { off ->
                 val label = when (off) {
                     0 -> "Ma"
                     -1 -> "Tegnap"
@@ -983,7 +983,7 @@ val allExpanded = leagueKeys.isNotEmFty() &&
                 TextButton(
                     onClick = {
                         expandedLeagues = if (allExpanded) {
-                            emFtySet()
+                            emptySet()
                         } else {
                             leagueKeys.toSet()
                         }
@@ -1006,7 +1006,7 @@ val allExpanded = leagueKeys.isNotEmFty() &&
             }
         }
 
-        if (visibleLeagues.isEmFty()) {
+        if (visibleLeagues.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1152,8 +1152,8 @@ val allExpanded = leagueKeys.isNotEmFty() &&
 
 private fun displayScore(goals: String?, treatAsNotStarted: Boolean): String {
     if (treatAsNotStarted) return "-"
-    val g = goals?.trim().orEmFty()
-    if (g.isEmFty() || g == "?" || g == "-" || g == "null") return "-"
+    val g = goals?.trim().orEmpty()
+    if (g.isEmpty() || g == "?" || g == "-" || g == "null") return "-"
     return g
 }
 
@@ -1213,7 +1213,7 @@ fun FlashscoreMatchRow(
                     "2", "AWAY", "A" -> awayOdd = v
                 }
             }
-        } catch (_: ExceFtion) {}
+        } catch (_: Exception) {}
         oddsLoading = false
     }
 
@@ -1466,7 +1466,7 @@ private fun BetDialog(
             if (homeOdd == null && drawOdd == null && awayOdd == null) {
                 error = "Nem található 1X2 piac"
             }
-        } catch (e: ExceFtion) {
+        } catch (e: Exception) {
             error = "Hiba: ${e.localizedMessage ?: e.javaClass.simpleName}"
         } finally {
             loading = false
@@ -1530,7 +1530,7 @@ private fun BetDialog(
                     OutlinedTextField(
                         value = stake,
                         onValueChange = { stake = it.filter { c -> c.isDigit() } },
-                        label = { Text("Tét (Ft)") },
+                        label = { Text("Tét (pt)") },
                         singleLine = true
                     )
                 }
@@ -1588,7 +1588,7 @@ fun MatchStatsDetailScreen(
             )
 
             val list = resp.matchStats?.tournament?.matches
-                ?: emFtyList()
+                ?: emptyList()
 
             detail = list.find {
                 it.mainId == selected.match.mainId
@@ -1601,7 +1601,7 @@ fun MatchStatsDetailScreen(
                     ignoreCase = true
                 )
             }
-        } catch (_: ExceFtion) {
+        } catch (_: Exception) {
             detail = null
         }
 
@@ -1623,12 +1623,12 @@ fun MatchStatsDetailScreen(
                     "2", "AWAY", "A" -> awayOdd = v
                 }
             }
-        } catch (_: ExceFtion) {}
+        } catch (_: Exception) {}
 
         isLoading = false
     }
 
-    val matchEvents = selected.match.events?.event ?: emFtyList()
+    val matchEvents = selected.match.events?.event ?: emptyList()
 
     LazyColumn(
         modifier = Modifier
@@ -1754,7 +1754,7 @@ fun MatchStatsDetailScreen(
             }
         }
 
-        if (matchEvents.isNotEmFty()) {
+        if (matchEvents.isNotEmpty()) {
             item {
                 Card(
                     colors = CardDefaults.cardColors(
@@ -1893,7 +1893,7 @@ fun MatchStatsDetailScreen(
                         }
                     }
                 }
-            } else if (matchEvents.isEmFty()) {
+            } else if (matchEvents.isEmpty()) {
                 item {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = appCard()),
@@ -1933,7 +1933,7 @@ fun MatchStatsDetailScreen(
                     }
                 }
             }
-        } else if (matchEvents.isEmFty()) {
+        } else if (matchEvents.isEmpty()) {
             item {
                 Text(
                     "Ehhez a mérkőzéshez jelenleg nem érhető el részletes statisztika.\n\nA mérkőzés még nem kezdődött el, vagy nincs elérhető adat.",
@@ -1981,7 +1981,7 @@ fun BetsHistoryScreen(bets: List<UserBet>) {
     val totalPotential = bets.sumOf { (it.stake * it.odd).toInt() }
     val context = LocalContext.current
 
-    if (bets.isEmFty()) {
+    if (bets.isEmpty()) {
         Box(
             modifier = Modifier.fillMaxSize().background(appBackground()),
             contentAlignment = Alignment.Center
