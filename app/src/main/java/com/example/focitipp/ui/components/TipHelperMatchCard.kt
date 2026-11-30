@@ -1,5 +1,6 @@
 package com.example.focitipp.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,9 +31,15 @@ fun TipHelperMatchCard(
     onSelect: (String, Double) -> Unit,
     onOpenStats: () -> Unit
 ) {
+    val isDark = LocalAppDark.current
+    val accent = if (isDark) AccentCyan else Color(0xFF1976D2)
+    val headerBg = if (isDark) Color(0xFF1E3A5F) else Color(0xFF1565C0)
+
     var homeOdd by remember { mutableStateOf<Double?>(null) }
     var drawOdd by remember { mutableStateOf<Double?>(null) }
     var awayOdd by remember { mutableStateOf<Double?>(null) }
+    var allMarkets by remember { mutableStateOf<List<OddsMarket>>(emptyList()) }
+    var expanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(match.mainId, league.id, apiKey) {
         if (apiKey.isBlank() || league.id.isBlank()) return@LaunchedEffect
@@ -40,7 +47,9 @@ fun TipHelperMatchCard(
             val resp = api.getPrematchOdds(league.id, apiKey)
             val oddsMatch = resp.prematchOdds?.league?.match
                 ?.find { it.mainId == match.mainId }
-            val market = oddsMatch?.odds?.find { 
+            allMarkets = oddsMatch?.odds ?: emptyList()
+
+            val market = allMarkets.find { 
                 it.name.contains("1X2", ignoreCase = true) || 
                 it.name.contains("Match Winner", ignoreCase = true) ||
                 it.name.contains("Full Time", ignoreCase = true)
@@ -57,10 +66,6 @@ fun TipHelperMatchCard(
         } catch (_: Exception) {}
     }
 
-    val isDark = LocalAppDark.current
-    val accent = if (isDark) AccentCyan else Color(0xFF1976D2) // kék világos módban
-    val headerBg = if (isDark) Color(0xFF1E3A5F) else Color(0xFF1565C0)
-
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -71,7 +76,6 @@ fun TipHelperMatchCard(
         border = BorderStroke(1.dp, accent.copy(alpha = 0.3f))
     ) {
         Column {
-            // Fejléc
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -99,7 +103,6 @@ fun TipHelperMatchCard(
                 )
             }
 
-            // 1X2 szekció
             Column(Modifier.padding(12.dp)) {
                 Text(
                     "A mérkőzés győztese",
@@ -144,6 +147,63 @@ fun TipHelperMatchCard(
                                 color = appText(isDark),
                                 fontWeight = FontWeight.Medium
                             )
+                        }
+                    }
+                }
+
+                // További piacok
+                if (allMarkets.size > 1) {
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(
+                        onClick = { expanded = !expanded },
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(
+                            if (expanded) "További piacok elrejtése" else "További piacok (${allMarkets.size - 1})",
+                            color = accent
+                        )
+                    }
+
+                    AnimatedVisibility(visible = expanded) {
+                        Column(Modifier.padding(top = 8.dp)) {
+                            allMarkets.filter { market ->
+                                !market.name.contains("1X2", ignoreCase = true) &&
+                                !market.name.contains("Match Winner", ignoreCase = true) &&
+                                !market.name.contains("Full Time", ignoreCase = true)
+                            }.forEach { market ->
+                                Text(
+                                    market.name,
+                                    fontWeight = FontWeight.Bold,
+                                    color = appText(isDark),
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
+                                market.bookmaker?.firstOrNull()?.odd?.forEach { item ->
+                                    val oddVal = item.value.toDoubleOrNull()
+                                    if (oddVal != null) {
+                                        Row(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 2.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(item.name, color = appText(isDark))
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Text("%.2f".format(oddVal), color = accent, fontWeight = FontWeight.Bold)
+                                                Spacer(Modifier.width(8.dp))
+                                                Checkbox(
+                                                    checked = false,
+                                                    onCheckedChange = {
+                                                        onSelect("${market.name}: ${item.name}", oddVal)
+                                                    },
+                                                    colors = CheckboxDefaults.colors(checkedColor = accent)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                Divider(Modifier.padding(vertical = 4.dp), color = appMuted(isDark).copy(alpha = 0.2f))
+                            }
                         }
                     }
                 }
