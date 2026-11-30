@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.pullrefresh.PullRefreshIndicator
@@ -631,13 +633,26 @@ fun SoccertipsApp(
                                 )
                             },
                             onAddBet = { matchName, pick, odd, stake ->
-                                myBets = myBets + UserBet(matchName, pick, odd, stake)
-                                balance -= stake
+                                // Akkumulátor szelvény: csak a választást adjuk hozzá, a tétet a szelvényen állítjuk
+                                myBets = myBets + UserBet(matchName, pick, odd, 0)
                             }
                         )
                     }
 
-                    else -> BetsHistoryScreen(myBets)
+                    else -> BetsHistoryScreen(
+                        bets = myBets,
+                        onRemove = { index ->
+                            if (index in myBets.indices) {
+                                val removed = myBets[index]
+                                balance += removed.stake  // refund individual stake if any
+                                myBets = myBets.filterIndexed { i, _ -> i != index }
+                            }
+                        },
+                        onClear = {
+                            myBets.forEach { balance += it.stake }
+                            myBets = emptyList()
+                        }
+                    )
                 }
             }
 
@@ -1530,7 +1545,7 @@ private fun BetDialog(
                     OutlinedTextField(
                         value = stake,
                         onValueChange = { stake = it.filter { c -> c.isDigit() } },
-                        label = { Text("Tét (pt)") },
+                        label = { Text("Tét (Ft)") },
                         singleLine = true
                     )
                 }
@@ -1976,10 +1991,17 @@ private fun StatComparisonRow(
 }
 
 @Composable
-fun BetsHistoryScreen(bets: List<UserBet>) {
-    val totalStake = bets.sumOf { it.stake }
-    val totalPotential = bets.sumOf { (it.stake * it.odd).toInt() }
+fun BetsHistoryScreen(
+    bets: List<UserBet>,
+    onRemove: (Int) -> Unit,
+    onClear: () -> Unit
+) {
     val context = LocalContext.current
+    var slipStake by remember { mutableStateOf("100") }
+    val stakeInt = slipStake.toIntOrNull() ?: 0
+
+    val combinedOdd = if (bets.isEmpty()) 1.0 else bets.fold(1.0) { acc, b -> acc * b.odd }
+    val potential = (stakeInt * combinedOdd).toInt()
 
     if (bets.isEmpty()) {
         Box(
@@ -2006,70 +2028,99 @@ fun BetsHistoryScreen(bets: List<UserBet>) {
                 ) {
                     Column(Modifier.padding(16.dp)) {
                         Text("Szelvény összesítés", fontWeight = FontWeight.Bold, color = AccentGreen, style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
+
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Tét összesen", color = appMuted())
-                            Text("$totalStake Ft", fontWeight = FontWeight.Bold, color = appText())
+                            Text("Tippelt meccsek", color = appMuted())
+                            Text("${bets.size}", fontWeight = FontWeight.Bold, color = appText())
                         }
                         Spacer(Modifier.height(4.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Potenciális nyeremény", color = appMuted())
-                            Text("$totalPotential Ft", fontWeight = FontWeight.Bold, color = AccentGold, style = MaterialTheme.typography.titleMedium)
+                            Text("Kombinált szorzó", color = appMuted())
+                            Text("${"%.2f".format(combinedOdd)}", fontWeight = FontWeight.Bold, color = AccentGold, style = MaterialTheme.typography.titleMedium)
                         }
+                        Spacer(Modifier.height(12.dp))
+
+                        OutlinedTextField(
+                            value = slipStake,
+                            onValueChange = { slipStake = it.filter { c -> c.isDigit() } },
+                            label = { Text("Tét a szelvényre (Ft)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Potenciális nyeremény", color = appMuted())
+                            Text("$potential Ft", fontWeight = FontWeight.Bold, color = AccentGreen, style = MaterialTheme.typography.titleMedium)
+                        }
+
                         Spacer(Modifier.height(14.dp))
-                        Button(
-                            onClick = {
-                                val text = buildString {
-                                    appendLine("SOCCERTIPS szelvény")
-                                    appendLine("Tét: $totalStake Ft")
-                                    appendLine("Potenciális nyeremény: $totalPotential Ft")
-                                    appendLine()
-                                    bets.forEach { b ->
-                                        appendLine("${b.matchName} → ${b.pick} @ ${"%.2f".format(b.odd)} (${b.stake} Ft)")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    val text = buildString {
+                                        appendLine("SOCCERTIPS szelvény")
+                                        appendLine("Kombinált szorzó: ${"%.2f".format(combinedOdd)}")
+                                        appendLine("Tét: $stakeInt Ft")
+                                        appendLine("Potenciális nyeremény: $potential Ft")
+                                        appendLine()
+                                        bets.forEach { b ->
+                                            appendLine("${b.matchName} → ${b.pick} @ ${"%.2f".format(b.odd)}")
+                                        }
                                     }
-                                }
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, text)
-                                }
-                                context.startActivity(Intent.createChooser(intent, "Szelvény megosztása"))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("Szelvény megosztása", color = Color(0xFF062112), fontWeight = FontWeight.Bold)
+                                    val intent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, text)
+                                    }
+                                    context.startActivity(Intent.createChooser(intent, "Szelvény megosztása"))
+                                },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentGreen),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Megosztás", color = Color(0xFF062112), fontWeight = FontWeight.Bold)
+                            }
+                            OutlinedButton(
+                                onClick = onClear,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Törlés", color = Color.Red)
+                            }
                         }
                     }
                 }
             }
 
-            itemsIndexed(bets, key = { index, _ -> "bet_$index" }) { _, bet ->
+            itemsIndexed(bets, key = { index, _ -> "bet_$index" }) { index, bet ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = appCard()),
                     shape = RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text(bet.matchName, fontWeight = FontWeight.Bold, color = appText(), style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(8.dp))
-                        Surface(color = AccentGold.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
-                            Text(
-                                "${bet.pick}  @  ${"%.2f".format(bet.odd)}",
-                                color = AccentGold,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    Row(
+                        Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(bet.matchName, fontWeight = FontWeight.Bold, color = appText(), style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(6.dp))
+                            Surface(color = AccentGold.copy(alpha = 0.15f), shape = RoundedCornerShape(8.dp)) {
+                                Text(
+                                    "${bet.pick}  @  ${"%.2f".format(bet.odd)}",
+                                    color = AccentGold,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        IconButton(onClick = { onRemove(index) }) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Eltávolítás",
+                                tint = Color.Red
                             )
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Tét", color = appMuted())
-                            Text("${bet.stake} Ft", color = appText())
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Várható nyeremény", color = appMuted())
-                            Text("${(bet.stake * bet.odd).toInt()} Ft", color = AccentGreen, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
