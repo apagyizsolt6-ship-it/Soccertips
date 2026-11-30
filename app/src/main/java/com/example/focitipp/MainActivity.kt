@@ -49,6 +49,7 @@ import java.util.Locale
 import java.util.TimeZone
 import com.example.focitipp.ui.theme.LocalAppDark
 import com.example.focitipp.ui.components.TeamCrestImage
+import com.example.focitipp.ui.components.TipHelperMatchCard
 
 private val BgDark = Color(0xFF0D151C)
 private val CardDark = Color(0xFF16222D)
@@ -129,7 +130,7 @@ private fun formatMatchDateTime(
     }
 }
 
-private fun formatMatchTime(
+fun formatMatchTime(
     date: String,
     time: String
 ): String {
@@ -1150,17 +1151,18 @@ val allExpanded = leagueKeys.isNotEmpty() &&
                                 }}_$matchIndex"
                             }
                         ) { _, match ->
-                            FlashscoreMatchRow(
+                            TipHelperMatchCard(
                                 match = match,
                                 league = league,
                                 api = api,
                                 apiKey = apiKey,
-                                favoriteTeams = favoriteTeams,
-                                onToggleTeamFavorite = onToggleTeamFavorite,
+                                isSelected = null,
+                                onSelect = { pick, odd ->
+                                    onAddBet("${match.home.name} - ${match.away.name}", pick, odd, 0)
+                                },
                                 onOpenStats = {
                                     onOpenStats(league, match)
-                                },
-                                onAddBet = onAddBet
+                                }
                             )
                         }
                     }
