@@ -283,6 +283,12 @@ data class UserBet(
     val stake: Int
 )
 
+
+// ============================================================
+// ODDS CACHE (ligánként)
+// ============================================================
+private val oddsCache = mutableMapOf<String, PrematchOddsResponse>()
+
 data class SelectedMatchContext(
     val leagueId: String,
     val leagueName: String,
@@ -1222,7 +1228,9 @@ fun FlashscoreMatchRow(
         if (apiKey.isBlank() || league.id.isBlank()) return@LaunchedEffect
         oddsLoading = true
         try {
-            val resp = api.getPrematchOdds(league.id, apiKey)
+            val resp = oddsCache.getOrPut(league.id) {
+                api.getPrematchOdds(league.id, apiKey)
+            }
             val oddsMatch = resp.prematchOdds?.league?.match
                 ?.find { it.mainId == match.mainId }
             val market = oddsMatch?.odds?.find { 
