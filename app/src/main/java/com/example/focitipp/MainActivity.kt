@@ -42,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.URL
+import java.net.HttpURLConnection
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -666,11 +667,32 @@ fun SoccertipsApp(
                                 try {
                                     updateProgress = "Letöltés..."
                                     val apkFile = withContext(Dispatchers.IO) {
-                                        val url = URL(UpdateChecker.LATEST_APK_URL)
-                                        val connection = url.openConnection()
+                                        var url = URL(UpdateChecker.LATEST_APK_URL)
+                                        var connection = url.openConnection() as HttpURLConnection
+                                        connection.instanceFollowRedirects = true
+                                        connection.setRequestProperty("User-Agent", "Soccertips-Android")
                                         connection.connect()
+
+                                        // Follow redirects manually if needed
+                                        var redirects = 0
+                                        while (connection.responseCode in 300..399 && redirects < 5) {
+                                            val location = connection.getHeaderField("Location")
+                                                ?: throw Exception("Nincs redirect URL")
+                                            connection.disconnect()
+                                            url = URL(location)
+                                            connection = url.openConnection() as HttpURLConnection
+                                            connection.instanceFollowRedirects = true
+                                            connection.setRequestProperty("User-Agent", "Soccertips-Android")
+                                            connection.connect()
+                                            redirects++
+                                        }
+
+                                        if (connection.responseCode != 200) {
+                                            throw Exception("HTTP ${connection.responseCode}")
+                                        }
+
                                         val file = File(context.cacheDir, "update.apk")
-                                        connection.getInputStream().use { input ->
+                                        connection.inputStream.use { input ->
                                             file.outputStream().use { output ->
                                                 input.copyTo(output)
                                             }
