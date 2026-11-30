@@ -1856,64 +1856,80 @@ fun MatchStatsDetailScreen(
             val homeStats = detail!!.teamStats?.home
             val awayStats = detail!!.teamStats?.away
 
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = appCard()
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+            val hasRealStats = listOf(
+                homeStats?.expectedGoals?.total,
+                homeStats?.shots?.total,
+                homeStats?.shots?.ongoal,
+                homeStats?.corners?.total,
+                awayStats?.expectedGoals?.total,
+                awayStats?.shots?.total
+            ).any { it != null && it.isNotBlank() && it != "-" && it != "0" }
+
+            if (hasRealStats) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = appCard()
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            "Csapatstatisztikák",
-                            color = AccentGreen,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "Csapatstatisztikák",
+                                color = AccentGreen,
+                                fontWeight = FontWeight.Bold
+                            )
 
-                        StatComparisonRow(
-                            "xG",
-                            homeStats?.expectedGoals?.total ?: "-",
-                            awayStats?.expectedGoals?.total ?: "-"
-                        )
-
-                        StatComparisonRow(
-                            "Lövések",
-                            homeStats?.shots?.total ?: "-",
-                            awayStats?.shots?.total ?: "-"
-                        )
-
-                        StatComparisonRow(
-                            "Kapura lövés",
-                            homeStats?.shots?.ongoal ?: "-",
-                            awayStats?.shots?.ongoal ?: "-"
-                        )
-
-                        StatComparisonRow(
-                            "Szögletek",
-                            homeStats?.corners?.total ?: "-",
-                            awayStats?.corners?.total ?: "-"
-                        )
-
-                        StatComparisonRow(
-                            "Sárga lapok",
-                            homeStats?.yellowcards?.total ?: "-",
-                            awayStats?.yellowcards?.total ?: "-"
-                        )
-
-                        StatComparisonRow(
-                            "Piros lapok",
-                            homeStats?.redcards?.total ?: "-",
-                            awayStats?.redcards?.total ?: "-"
-                        )
-
-                        StatComparisonRow(
-                            "Szabálytalanságok",
-                            homeStats?.fouls?.total ?: "-",
-                            awayStats?.fouls?.total ?: "-"
-                        )
+                            StatComparisonRow("xG", homeStats?.expectedGoals?.total ?: "-", awayStats?.expectedGoals?.total ?: "-")
+                            StatComparisonRow("Lövések", homeStats?.shots?.total ?: "-", awayStats?.shots?.total ?: "-")
+                            StatComparisonRow("Kapura lövés", homeStats?.shots?.ongoal ?: "-", awayStats?.shots?.ongoal ?: "-")
+                            StatComparisonRow("Szögletek", homeStats?.corners?.total ?: "-", awayStats?.corners?.total ?: "-")
+                            StatComparisonRow("Sárga lapok", homeStats?.yellowcards?.total ?: "-", awayStats?.yellowcards?.total ?: "-")
+                            StatComparisonRow("Piros lapok", homeStats?.redcards?.total ?: "-", awayStats?.redcards?.total ?: "-")
+                            StatComparisonRow("Szabálytalanságok", homeStats?.fouls?.total ?: "-", awayStats?.fouls?.total ?: "-")
+                        }
+                    }
+                }
+            } else if (matchEvents.isEmpty()) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = appCard()),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                "A mérkőzés még nem kezdődött el",
+                                color = AccentCyan,
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Részletes statisztika a kezdés után lesz elérhető.",
+                                color = appMuted(),
+                                textAlign = TextAlign.Center
+                            )
+                            if (homeOdd != null || drawOdd != null || awayOdd != null) {
+                                Spacer(Modifier.height(12.dp))
+                                Text("Elérhető oddsok", color = appMuted(), style = MaterialTheme.typography.labelSmall)
+                                Spacer(Modifier.height(4.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("1" to homeOdd, "X" to drawOdd, "2" to awayOdd).forEach { (l, o) ->
+                                        if (o != null) {
+                                            Surface(color = AccentCyan.copy(alpha = 0.18f), shape = RoundedCornerShape(8.dp)) {
+                                                Text("$l  ${"%.2f".format(o)}", color = AccentCyan, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
