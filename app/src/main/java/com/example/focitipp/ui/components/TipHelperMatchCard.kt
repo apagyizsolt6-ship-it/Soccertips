@@ -21,7 +21,6 @@ import com.example.focitipp.ui.theme.appCard
 import com.example.focitipp.ui.theme.appText
 import com.example.focitipp.ui.theme.appMuted
 
-// Egyszerű magyarítás a leggyakoribb piacokra
 private fun translateMarket(name: String): String {
     val n = name.lowercase()
     return when {
@@ -56,6 +55,19 @@ private fun translateMarket(name: String): String {
     }
 }
 
+private fun categorizeMarket(name: String): String {
+    val n = name.lowercase()
+    return when {
+        n.contains("1x2") || n.contains("match winner") || n.contains("double chance") || n.contains("home/away") -> "Népszerű"
+        n.contains("over/under") || n.contains("both teams") || n.contains("btts") || n.contains("exact goals") || n.contains("correct score") || n.contains("total") || n.contains("goal") -> "Gólok"
+        n.contains("handicap") -> "Hendikep"
+        n.contains("first half") || n.contains("1st half") || n.contains("second half") || n.contains("2nd half") || n.contains("half") -> "Félidő"
+        n.contains("corners") || n.contains("cards") -> "Szögletek és Lapok"
+        n.contains("goal scorer") || n.contains("scorer") -> "Gólszerzők"
+        else -> "Egyéb"
+    }
+}
+
 @Composable
 fun TipHelperMatchCard(
     match: SoccerMatch,
@@ -74,6 +86,7 @@ fun TipHelperMatchCard(
     var drawOdd by remember { mutableStateOf<Double?>(null) }
     var awayOdd by remember { mutableStateOf<Double?>(null) }
     var allMarkets by remember { mutableStateOf<List<OddsMarket>>(emptyList()) }
+    var expandedCategories by remember { mutableStateOf(setOf("Népszerű")) }
     var expandedMarkets by remember { mutableStateOf(setOf<String>()) }
 
     LaunchedEffect(match.mainId, league.id, apiKey) {
@@ -100,6 +113,15 @@ fun TipHelperMatchCard(
             }
         } catch (_: Exception) {}
     }
+
+    val otherMarkets = allMarkets.filter { market ->
+        !market.name.contains("1X2", ignoreCase = true) &&
+        !market.name.contains("Match Winner", ignoreCase = true) &&
+        !market.name.contains("Full Time", ignoreCase = true)
+    }
+
+    val grouped = otherMarkets.groupBy { categorizeMarket(it.name) }
+    val categoryOrder = listOf("Népszerű", "Gólok", "Hendikep", "Félidő", "Szögletek és Lapok", "Gólszerzők", "Egyéb")
 
     Card(
         modifier = Modifier
@@ -139,7 +161,6 @@ fun TipHelperMatchCard(
             }
 
             Column(Modifier.padding(12.dp)) {
-                // Fő 1X2 mindig látható
                 Text(
                     "A mérkőzés győztese",
                     color = appMuted(isDark),
@@ -187,69 +208,89 @@ fun TipHelperMatchCard(
                     }
                 }
 
-                // További piacok piaconként nyithatók
-                Spacer(Modifier.height(12.dp))
-                allMarkets.filter { market ->
-                    !market.name.contains("1X2", ignoreCase = true) &&
-                    !market.name.contains("Match Winner", ignoreCase = true) &&
-                    !market.name.contains("Full Time", ignoreCase = true)
-                }.forEach { market ->
-                    val marketKey = market.name
-                    val isOpen = expandedMarkets.contains(marketKey)
-                    val displayName = translateMarket(market.name)
+                Spacer(Modifier.height(16.dp))
 
+                // Kategóriák szerint rendezett piacok
+                categoryOrder.forEach { cat ->
+                    val marketsInCat = grouped[cat] ?: return@forEach
+                    if (marketsInCat.isEmpty()) return@forEach
+
+                    val catOpen = expandedCategories.contains(cat)
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .clickable {
-                                expandedMarkets = if (isOpen) expandedMarkets - marketKey
-                                else expandedMarkets + marketKey
+                                expandedCategories = if (catOpen) expandedCategories - cat
+                                else expandedCategories + cat
                             }
-                            .padding(vertical = 6.dp),
+                            .background(if (catOpen) accent.copy(alpha = 0.1f) else Color.Transparent)
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            displayName,
+                            "$cat (${marketsInCat.size})",
                             fontWeight = FontWeight.Bold,
-                            color = appText(isDark)
-                        )
-                        Text(
-                            if (isOpen) "▲" else "▼",
                             color = accent
                         )
+                        Text(if (catOpen) "▲" else "▼", color = accent)
                     }
 
-                    AnimatedVisibility(visible = isOpen) {
-                        Column(Modifier.padding(start = 8.dp, bottom = 8.dp)) {
-                            market.bookmaker?.firstOrNull()?.odd?.forEach { item ->
-                                val oddVal = item.value.toDoubleOrNull()
-                                if (oddVal != null) {
-                                    Row(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 2.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(item.name, color = appText(isDark), modifier = Modifier.weight(1f))
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text("%.2f".format(oddVal), color = accent, fontWeight = FontWeight.Bold)
-                                            Spacer(Modifier.width(8.dp))
-                                            Checkbox(
-                                                checked = false,
-                                                onCheckedChange = {
-                                                    onSelect("${displayName}: ${item.name}", oddVal)
-                                                },
-                                                colors = CheckboxDefaults.colors(checkedColor = accent)
-                                            )
+                    AnimatedVisibility(visible = catOpen) {
+                        Column(Modifier.padding(start = 8.dp)) {
+                            marketsInCat.forEach { market ->
+                                val marketKey = market.name
+                                val isOpen = expandedMarkets.contains(marketKey)
+                                val displayName = translateMarket(market.name)
+
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            expandedMarkets = if (isOpen) expandedMarkets - marketKey
+                                            else expandedMarkets + marketKey
+                                        }
+                                        .padding(vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(displayName, fontWeight = FontWeight.Medium, color = appText(isDark))
+                                    Text(if (isOpen) "▲" else "▼", color = appMuted(isDark))
+                                }
+
+                                AnimatedVisibility(visible = isOpen) {
+                                    Column(Modifier.padding(start = 12.dp, bottom = 4.dp)) {
+                                        market.bookmaker?.firstOrNull()?.odd?.forEach { item ->
+                                            val oddVal = item.value.toDoubleOrNull()
+                                            if (oddVal != null) {
+                                                Row(
+                                                    Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(vertical = 2.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(item.name, color = appText(isDark), modifier = Modifier.weight(1f))
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Text("%.2f".format(oddVal), color = accent, fontWeight = FontWeight.Bold)
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Checkbox(
+                                                            checked = false,
+                                                            onCheckedChange = {
+                                                                onSelect("${displayName}: ${item.name}", oddVal)
+                                                            },
+                                                            colors = CheckboxDefaults.colors(checkedColor = accent)
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                    Divider(color = appMuted(isDark).copy(alpha = 0.2f))
+                    Divider(color = appMuted(isDark).copy(alpha = 0.15f))
                 }
             }
         }
