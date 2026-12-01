@@ -647,9 +647,10 @@ fun SoccertipsApp(
                                     match
                                 )
                             },
-                            onAddBet = { matchName, pick, odd, stake ->
-                                myBets = myBets + UserBet(matchName, pick, odd, 0)
-                                SlipStorage.save(context, myBets)
+                            myBets = myBets,
+                            onUpdateBets = { updated ->
+                                myBets = updated
+                                SlipStorage.save(context, updated)
                             }
                         )
                     }
@@ -854,7 +855,8 @@ fun FlashscoreStyleMatchesScreen(
     onSearchChange: (String) -> Unit,
     onRefresh: () -> Unit,
     onOpenStats: (LeagueGroup, SoccerMatch) -> Unit,
-    onAddBet: (String, String, Double, Int) -> Unit
+    myBets: List<UserBet>,
+    onUpdateBets: (List<UserBet>) -> Unit
 ) {
     val offsetOptions = listOf(-2, -1, 0, 1, 2, 3)
 
@@ -1159,12 +1161,12 @@ val allExpanded = leagueKeys.isNotEmpty() &&
                                 onSelect = { pick, odd ->
                                     val matchName = "${match.home.name} - ${match.away.name}"
                                     val existing = myBets.indexOfFirst { it.matchName == matchName && it.pick == pick }
-                                    if (existing >= 0) {
-                                        myBets = myBets.filterIndexed { i, _ -> i != existing }
+                                    val updated = if (existing >= 0) {
+                                        myBets.filterIndexed { i, _ -> i != existing }
                                     } else {
-                                        myBets = myBets + UserBet(matchName, pick, odd, 0)
+                                        myBets + UserBet(matchName, pick, odd, 0)
                                     }
-                                    SlipStorage.save(context, myBets)
+                                    onUpdateBets(updated)
                                 },
                                 onOpenStats = {
                                     onOpenStats(league, match)
