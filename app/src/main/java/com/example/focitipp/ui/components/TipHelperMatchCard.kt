@@ -34,10 +34,25 @@ private fun translateMarket(name: String): String {
         n.contains("second half") || n.contains("2nd half") -> "Második félidő"
         n.contains("corners") -> "Szögletek"
         n.contains("cards") -> "Lapok"
-        n.contains("anytime goal scorer") || n.contains("goal scorer") -> "Gólszerző"
-        n.contains("exact goals") -> "Pontos gólszám"
+        n.contains("anytime goal scorer") || n.contains("goal scorer") || n.contains("first goal scorer") -> "Gólszerző"
+        n.contains("exact goals") || n.contains("correct score") -> "Pontos gólszám / Eredmény"
         n.contains("odd/even") -> "Páratlan/Páros"
-        else -> name // ha nincs fordítás, marad az eredeti
+        n.contains("home win both halves") || n.contains("away win both halves") || n.contains("win both halves") -> "Mindkét félidőt megnyeri"
+        n.contains("to win either half") -> "Legalább az egyik félidőt megnyeri"
+        n.contains("home team score a goal") || n.contains("away team score a goal") -> "Csapat gólt szerez"
+        n.contains("result/total goals") -> "Eredmény + Gólok száma"
+        n.contains("highest scoring half") -> "Legtöbb gólos félidő"
+        n.contains("team to score first") -> "Első gólt szerző csapat"
+        n.contains("team to score last") -> "Utolsó gólt szerző csapat"
+        n.contains("clean sheet") -> "Kapott gól nélkül"
+        n.contains("win to nil") -> "Győzelem kapott gól nélkül"
+        n.contains("scoring draw") -> "Gólos döntetlen"
+        n.contains("winning margin") -> "Győzelmi különbség"
+        n.contains("goal line") -> "Gólvonal"
+        n.contains("to score in both halves") -> "Mindkét félidőben gólt szerez"
+        n.contains("home/away") -> "Hazai / Vendég"
+        n.contains("total - home") || n.contains("total - away") -> "Összes gól (csapat)"
+        else -> name
     }
 }
 
