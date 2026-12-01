@@ -73,7 +73,7 @@ fun TipHelperMatchCard(
     league: LeagueGroup,
     api: StatPalApi,
     apiKey: String,
-    isSelected: String?,
+    selectedPicks: Set<String> = emptySet(),
     onSelect: (String, Double) -> Unit,
     onOpenStats: () -> Unit
 ) {
@@ -192,7 +192,7 @@ fun TipHelperMatchCard(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(label, color = appMuted(isDark), style = MaterialTheme.typography.labelSmall)
                             Checkbox(
-                                checked = isSelected == pick,
+                                checked = selectedPicks.contains(pick),
                                 onCheckedChange = {
                                     if (odd != null) onSelect(pick, odd)
                                 },
@@ -273,7 +273,7 @@ fun TipHelperMatchCard(
                                                         Text("%.2f".format(oddVal), color = accent, fontWeight = FontWeight.Bold)
                                                         Spacer(Modifier.width(8.dp))
                                                         Checkbox(
-                                                            checked = false,
+                                                            checked = selectedPicks.contains("${displayName}: ${item.name}"),
                                                             onCheckedChange = {
                                                                 onSelect("${displayName}: ${item.name}", oddVal)
                                                             },
