@@ -1155,9 +1155,16 @@ val allExpanded = leagueKeys.isNotEmpty() &&
                                 league = league,
                                 api = api,
                                 apiKey = apiKey,
-                                isSelected = null,
+                                selectedPicks = myBets.filter { it.matchName == "${match.home.name} - ${match.away.name}" }.map { it.pick }.toSet(),
                                 onSelect = { pick, odd ->
-                                    onAddBet("${match.home.name} - ${match.away.name}", pick, odd, 0)
+                                    val matchName = "${match.home.name} - ${match.away.name}"
+                                    val existing = myBets.indexOfFirst { it.matchName == matchName && it.pick == pick }
+                                    if (existing >= 0) {
+                                        myBets = myBets.filterIndexed { i, _ -> i != existing }
+                                    } else {
+                                        myBets = myBets + UserBet(matchName, pick, odd, 0)
+                                    }
+                                    SlipStorage.save(context, myBets)
                                 },
                                 onOpenStats = {
                                     onOpenStats(league, match)
