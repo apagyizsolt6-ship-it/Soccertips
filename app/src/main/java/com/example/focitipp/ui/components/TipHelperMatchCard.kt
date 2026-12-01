@@ -22,37 +22,36 @@ import com.example.focitipp.ui.theme.appText
 import com.example.focitipp.ui.theme.appMuted
 
 private fun translateMarket(name: String): String {
+    val original = name
     val n = name.lowercase()
-    return when {
-        n.contains("1x2") || n.contains("match winner") || n.contains("full time") -> "Mérkőzés győztese (1X2)"
-        n.contains("over/under") && n.contains("2.5") -> "Gólok Over/Under 2.5"
-        n.contains("both teams to score") || n.contains("btts") -> "Mindkét csapat gólt szerez"
+    
+    val base = when {
+        n.contains("1x2") || n.contains("match winner") -> "Mérkőzés győztese"
         n.contains("double chance") -> "Dupla esély"
+        n.contains("both teams to score") || n.contains("btts") -> "Mindkét csapat gólt szerez"
+        n.contains("over/under") -> "Over/Under"
         n.contains("handicap") -> "Hendikep"
-        n.contains("first half") || n.contains("1st half") -> "Első félidő"
-        n.contains("second half") || n.contains("2nd half") -> "Második félidő"
-        n.contains("corners") -> "Szögletek"
-        n.contains("cards") -> "Lapok"
-        n.contains("anytime goal scorer") || n.contains("goal scorer") || n.contains("first goal scorer") -> "Gólszerző"
-        n.contains("exact goals") || n.contains("correct score") -> "Pontos gólszám / Eredmény"
+        n.contains("exact goals") || n.contains("correct score") -> "Pontos gólszám"
         n.contains("odd/even") -> "Páratlan/Páros"
-        n.contains("home win both halves") || n.contains("away win both halves") || n.contains("win both halves") -> "Mindkét félidőt megnyeri"
-        n.contains("to win either half") -> "Legalább az egyik félidőt megnyeri"
-        n.contains("home team score a goal") || n.contains("away team score a goal") -> "Csapat gólt szerez"
-        n.contains("result/total goals") -> "Eredmény + Gólok száma"
-        n.contains("highest scoring half") -> "Legtöbb gólos félidő"
-        n.contains("team to score first") -> "Első gólt szerző csapat"
-        n.contains("team to score last") -> "Utolsó gólt szerző csapat"
         n.contains("clean sheet") -> "Kapott gól nélkül"
         n.contains("win to nil") -> "Győzelem kapott gól nélkül"
-        n.contains("scoring draw") -> "Gólos döntetlen"
+        n.contains("goal scorer") || n.contains("scorer") -> "Gólszerző"
+        n.contains("corners") -> "Szögletek"
+        n.contains("cards") -> "Lapok"
+        n.contains("home/away") -> "Hazai / Vendég"
         n.contains("winning margin") -> "Győzelmi különbség"
         n.contains("goal line") -> "Gólvonal"
-        n.contains("to score in both halves") -> "Mindkét félidőben gólt szerez"
-        n.contains("home/away") -> "Hazai / Vendég"
-        n.contains("total - home") || n.contains("total - away") -> "Összes gól (csapat)"
-        else -> name
+        else -> original
     }
+    
+    val qualifier = when {
+        n.contains("1st half") || n.contains("first half") -> " (1. félidő)"
+        n.contains("2nd half") || n.contains("second half") -> " (2. félidő)"
+        n.contains("both halves") -> " (mindkét félidő)"
+        else -> ""
+    }
+    
+    return base + qualifier
 }
 
 private fun categorizeMarket(name: String): String {
@@ -210,7 +209,6 @@ fun TipHelperMatchCard(
 
                 Spacer(Modifier.height(16.dp))
 
-                // Kategóriák szerint rendezett piacok
                 categoryOrder.forEach { cat ->
                     val marketsInCat = grouped[cat] ?: return@forEach
                     if (marketsInCat.isEmpty()) return@forEach
